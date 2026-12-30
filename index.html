@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>fanpick — Live Fan Selfie, VIP Pass & Green Room</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
+
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      background: #000000;
+      color: #ffffff;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* 4 Thick Concentric Pulse Wave Lines */
+    .pulse-wave-wrap {
+      position: relative;
+      width: 280px;
+      height: 280px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+    }
+
+    .pulse-line {
+      position: absolute;
+      border-radius: 9999px;
+      border-style: solid;
+      border-width: 14px;
+      pointer-events: none;
+      animation: wavePulse 2.4s ease-in-out infinite;
+    }
+
+    .pulse-line:nth-child(1) { inset: 0; border-color: rgba(12, 30, 68, 0.85); animation-delay: 0.9s; }
+    .pulse-line:nth-child(2) { inset: 18px; border-color: rgba(16, 46, 110, 0.9); animation-delay: 0.6s; }
+    .pulse-line:nth-child(3) { inset: 36px; border-color: rgba(22, 68, 165, 0.95); animation-delay: 0.3s; }
+    .pulse-line:nth-child(4) { inset: 54px; border-color: rgba(37, 99, 235, 1); animation-delay: 0s; }
+
+    @keyframes wavePulse {
+      0%, 100% { transform: scale(0.97); opacity: 0.88; }
+      50% { transform: scale(1.035); opacity: 1; }
+    }
+
+    .brand-logo {
+      display: block;
+      object-fit: contain;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .green-room-glow {
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.9), 0 0 35px rgba(16, 185, 129, 0.35);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-4 max-w-md mx-auto bg-black text-white selection:bg-blue-600 selection:text-white">
+
+  <!-- Header: Competition Window + Live Badge -->
+  <header class="w-full pt-2 space-y-2">
+    <div class="flex items-center justify-between gap-2">
+      <div class="text-left">
+        <div class="text-[10px] uppercase tracking-widest text-slate-400">Competition Window</div>
+        <div id="competitionTime" class="text-sm font-extrabold text-blue-400 tracking-wide">
+          START: --:-- • END: --:--
+        </div>
+      </div>
+
+      <span
+        id="eventBadge"
+        class="text-[10px] sm:text-xs uppercase tracking-widest bg-blue-950/70 border border-blue-500/40 text-blue-300 px-3 py-1 rounded-full whitespace-nowrap"
+      >
+        LIVE EVENT
+      </span>
+    </div>
+    <div class="text-[11px] text-slate-400 bg-slate-900/70 border border-slate-800 rounded-lg px-3 py-1.5 text-center">
+      New winner round every 2 hours during the event
+    </div>
+  </header>
+
+  <!-- STEP 1: ENTRY / CAMERA -->
+  <main id="stepEntry" class="w-full flex-1 flex flex-col items-center justify-center text-center">
+    <div id="pulseContainer" class="w-full flex flex-col items-center justify-center py-4">
+      <div class="pulse-wave-wrap">
+        <span class="pulse-line"></span>
+        <span class="pulse-line"></span>
+        <span class="pulse-line"></span>
+        <span class="pulse-line"></span>
+
+        <button
+          onclick="startCamera()"
+          aria-label="Tap to pose"
+          class="relative z-10 w-32 h-32 rounded-full bg-black border-2 border-blue-500/40 hover:border-blue-400 active:scale-95 transition flex items-center justify-center p-3 overflow-hidden shadow-inner"
+        >
+          <img
+            data-brand-logo
+            src="/logo.png"
+            alt="fanpick — Tap to pose"
+            class="brand-logo w-24 h-auto max-h-16"
+            onerror="this.style.display='none'; document.getElementById('pulseLogoFallback').classList.remove('hidden');"
+          />
+
+          <svg
+            id="pulseLogoFallback"
+            class="hidden w-24 h-auto"
+            viewBox="0 0 230 76"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-label="fanpick"
+          >
+            <g fill="#FFFFFF" transform="skewX(-11)">
+              <path d="M26 62L33 24H27L28 19H34L35.2 13C36.4 7 40 4 45.4 4C48.2 4 50.6 4.5 52.2 5.2L50.7 10.8C49.4 10.2 47.7 9.8 46 9.8C43.1 9.8 41.7 11.2 41 14.3L40.1 19H48.3L47.1 24H39L32 62H26Z"/>
+              <path d="M63 62.7C54.6 62.7 49 57.2 49 48.5C49 37.5 57.4 23.6 71.4 23.6C76.4 23.6 80 26 81.6 29.6L82.6 24.3H88.5L81.7 62H75.8L76.8 56.6C73.8 60.7 68.8 62.7 63 62.7ZM65 57.1C70.7 57.1 75.7 52.7 77.5 46.5C78.8 41.9 77 29.5 68.6 29.5C59.3 29.5 55 39.7 55 47.9C55 53.3 58.5 57.1 65 57.1Z"/>
+              <path d="M91.5 62L98.3 24.3H104.2L103.2 29.7C106.3 25.6 110.8 23.6 115.8 23.6C122.9 23.6 127.1 27.9 125.7 36L121 62H115L119.4 37.4C120.3 31.8 118 29.2 113.6 29.2C107.8 29.2 103.6 33.6 102.2 40.8L97.4 62H91.5Z"/>
+              <path d="M116 73.5L126.2 24.3H132.1L131.2 29.4C134.2 25.5 138.8 23.6 144.3 23.6C152.6 23.6 158 29.2 158 37.7C158 50.9 148.7 62.7 136.4 62.7C131.4 62.7 127.8 60.2 126.3 56.2L122 73.5H116ZM134.3 57.1C141.8 57.1 146.6 48.1 146.6 38.7C146.6 33.1 142.9 30 136.5 30C130.7 30 126.7 34.3 125.1 40C123.6 46.4 127.5 57.1 134.3 57.1Z"/>
+              <path d="M163 62L169.8 24.3H175.7L168.9 62H163Z"/>
+              <path d="M195.5 62.7C186.2 62.7 180 56.8 180 48.1C180 35.3 189 23.6 201.5 23.6C208.9 23.6 214 27 215.9 32.3L210.2 35.1C208.7 31.4 205.6 29.5 201.2 29.5C193.7 29.5 186.2 37.7 186.2 47.8C186.2 53.6 190.3 57.1 196.5 57.1C200.9 57.1 204.7 55 207.5 51.4L211.6 55.6C208 60.1 202.3 62.7 195.5 62.7Z"/>
+              <path d="M214 62L224.2 8H230.2L223.6 40.6L240.2 24.3H247.4L227.9 42.8L239.9 62H232.9L222.4 46.2L217.6 50.8L215.2 62H214Z"/>
+              <path d="M170.5 0C171.6 7.4 173.1 8.9 180.5 10C173.1 11.1 171.6 12.6 170.5 20C169.4 12.6 167.9 11.1 160.5 10C167.9 8.9 169.4 7.4 170.5 0Z"/>
+            </g>
+          </svg>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-400 mt-4 max-w-xs mx-auto">
+        Tap the pulse wave to snap a selfie and enter the DJ / MC live winner pool
+      </p>
+
+      <!-- Demo shortcut for testing Green Room without Supabase -->
+      <button
+        onclick="demoGreenRoom()"
+        class="mt-3 text-[11px] underline text-slate-500 hover:text-slate-300"
+      >
+        Test Green Room immediately (Demo)
+      </button>
+    </div>
+
+    <!-- Camera & Submission Form -->
+    <div id="cameraBox" class="hidden w-full space-y-3 pb-4">
+      <div class="relative rounded-2xl overflow-hidden border-2 border-blue-500/60 aspect-[3/4] max-h-[44vh] mx-auto bg-black">
+        <video id="videoPreview" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1]"></video>
+        <canvas id="canvasCapture" class="hidden"></canvas>
+      </div>
+
+      <input
+        id="fanName"
+        type="text"
+        placeholder="Your Name / Handle (e.g. Lerato)"
+        class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500"
+      />
+
+      <div class="text-left space-y-1">
+        <label for="desiredPrize" class="block text-[11px] uppercase tracking-wider text-slate-400 pl-1">
+          Choose Your Desired Prize
+        </label>
+        <select
+          id="desiredPrize"
+          class="w-full bg-slate-900 border border-blue-500/60 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-blue-400"
+        >
+          <option value="VIP Upgrade">VIP Upgrade</option>
+          <option value="Backstage Pass">Backstage Pass</option>
+          <option value="Free Drinks">Free Drinks</option>
+          <option value="12 Pack Beer">12 Pack Beer</option>
+          <option value="12 Pack Cider">12 Pack Cider</option>
+        </select>
+      </div>
+
+      <button
+        id="submitBtn"
+        onclick="captureAndUpload()"
+        class="w-full bg-blue-600 hover:bg-blue-500 active:scale-[0.99] font-bold py-3.5 rounded-xl tracking-wide transition"
+      >
+        SEND SELFIE TO STAGE
+      </button>
+    </div>
+  </main>
+
+  <!-- STEP 2: WAITING -->
+  <section id="stepWaiting" class="hidden w-full my-auto text-center space-y-4">
+    <div class="relative rounded-2xl overflow-hidden border-2 border-blue-500 aspect-[3/4] bg-slate-900">
+      <img id="submittedImg" alt="Your selfie" class="w-full h-full object-cover" />
+      <div class="absolute top-3 left-3 bg-black/75 backdrop-blur px-3 py-1.5 rounded-lg text-left">
+        <div class="text-xs font-bold text-blue-400">● IN WINNER POOL</div>
+        <div id="waitingPrizeText" class="text-[11px] text-slate-300">Desired: VIP Upgrade</div>
+      </div>
+    </div>
+    <p class="text-xs text-slate-400">
+      Keep this screen open — your pass unlocks automatically if picked!
+    </p>
+    <button
+      onclick="demoGreenRoom()"
+      class="w-full bg-slate-800 border border-emerald-500/40 text-emerald-300 text-xs font-bold py-2.5 rounded-xl"
+    >
+      Simulate Being Picked (Test Green Room)
+    </button>
+  </section>
+
+  <!-- STEP 3: WINNER -->
+  <section id="stepWinner" class="hidden w-full my-auto text-center space-y-4">
+    <div class="relative rounded-2xl overflow-hidden border-2 border-emerald-400 aspect-[3/4] bg-slate-900 shadow-2xl shadow-emerald-500/20">
+      <img id="winnerImg" alt="Winner selfie" class="w-full h-full object-cover" />
+      <div class="absolute inset-x-3 bottom-3 bg-slate-950/90 backdrop-blur border border-emerald-400/50 rounded-xl p-4 text-left space-y-1">
+        <div class="text-xs font-extrabold text-emerald-400 uppercase tracking-wider">★ YOU WERE PICKED!</div>
+        <div id="winnerPrizeText" class="text-lg font-black text-white">VIP UPGRADE UNLOCKED</div>
+        <div id="winnerPassCode" class="text-xs text-slate-300 font-mono">PASS #FP-000</div>
+        <div id="winnerHostText" class="text-xs font-semibold text-blue-400 pt-1">PICKED BY DJ / MC</div>
+      </div>
+    </div>
+
+    <button
+      id="liveStageBtn"
+      onclick="joinGreenRoom()"
+      class="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-black font-extrabold py-3.5 rounded-xl transition"
+    >
+      ENTER GREEN ROOM • GO LIVE ON STAGE
+    </button>
+  </section>
+
+  <!-- STEP 4: GREEN ROOM -->
+  <section id="stepGreenRoom" class="hidden w-full my-auto text-center space-y-3">
+    <div class="flex items-center justify-between bg-emerald-950/60 border border-emerald-500/50 rounded-xl px-3 py-2">
+      <div class="flex items-center gap-2 text-left">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <div>
+          <div class="text-xs font-extrabold text-emerald-400 uppercase tracking-wider">GREEN ROOM LIVE</div>
+          <div id="greenRoomName" class="text-[11px] text-slate-300 font-mono">greenroom-nye-2026</div>
+        </div>
+      </div>
+      <span id="greenRoomStatus" class="text-[11px] font-bold text-emerald-300">CONNECTING...</span>
+    </div>
+
+    <div class="relative rounded-2xl overflow-hidden border-2 border-emerald-400 aspect-[3/4] max-h-[52vh] bg-black green-room-glow">
+      <video id="greenRoomVideo" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1]"></video>
+      <div class="absolute bottom-3 inset-x-3 bg-black/75 backdrop-blur border border-emerald-400/40 rounded-lg px-3 py-2 text-left">
+        <div class="text-xs font-bold text-emerald-300">● ON STAGE CAMERA PREVIEW</div>
+        <div class="text-[11px] text-slate-300">DJ / MC & Stage screen can see you live</div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2">
+      <button id="toggleCamBtn" onclick="toggleGreenRoomCamera()" class="bg-slate-900 border border-emerald-500/50 hover:bg-slate-800 font-bold py-2.5 rounded-xl text-xs">CAMERA: ON</button>
+      <button id="toggleMicBtn" onclick="toggleGreenRoomMic()" class="bg-slate-900 border border-emerald-500/50 hover:bg-slate-800 font-bold py-2.5 rounded-xl text-xs">MIC: ON</button>
+    </div>
+
+    <button onclick="leaveGreenRoom()" class="w-full bg-red-600/80 hover:bg-red-500 font-bold py-3 rounded-xl text-xs tracking-wide">
+      LEAVE GREEN ROOM
+    </button>
+  </section>
+
+  <footer class="w-full text-center text-[11px] text-slate-500 pt-2 pb-1">
+    Powered by fanpick • Live Event Engine
+  </footer>
+
+  <script>
+    let sb = null;
+    let FANPICK_CONFIG = {};
+    const params = new URLSearchParams(window.location.search);
+    const eventSlug = params.get("event") || "nye-2026";
+    let currentEvent = null;
+    let mediaStream = null;
+    let livekitRoom = null;
+    let camEnabled = true;
+    let micEnabled = true;
+
+    function formatHHMM(date) {
+      const h = String(date.getHours()).padStart(2, "0");
+      const m = String(date.getMinutes()).padStart(2, "0");
+      return `${h}:${m}`;
+    }
+
+    function updateCompetitionWindow() {
+      const el = document.getElementById("competitionTime");
+      if (!el) return;
+      const now = new Date();
+      let start, end;
+      if (currentEvent?.start_time && currentEvent?.end_time) {
+        start = new Date(currentEvent.start_time);
+        end = new Date(currentEvent.end_time);
+        if (isNaN(start) || isNaN(end)) { start = null; end = null; }
+      }
+      if (!start || !end) {
+        const startHour = Math.floor(now.getHours() / 2) * 2;
+        start = new Date(now);
+        start.setHours(startHour, 0, 0, 0);
+        end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+      }
+      el.textContent = `START: ${formatHHMM(start)} • END: ${formatHHMM(end)}`;
+    }
+
+    function initCroppedBrandLogos() {
+      const imgs = document.querySelectorAll("[data-brand-logo]");
+      if (!imgs.length) return;
+      const tempImg = new Image();
+      tempImg.crossOrigin = "anonymous";
+      tempImg.src = "/logo.png";
+      tempImg.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = tempImg.naturalWidth;
+          canvas.height = tempImg.naturalHeight;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(tempImg, 0, 0);
+          const { width, height } = canvas;
+          const imageData = ctx.getImageData(0, 0, width, height);
+          const data = imageData.data;
+          let minX = width, minY = height, maxX = 0, maxY = 0;
+          const threshold = 25;
+          for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+              const i = (y * width + x) * 4;
+              const r = data[i], g = data[i + 1], b = data[i + 2];
+              if (r > threshold || g > threshold || b > threshold) {
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+          if (maxX > minX && maxY > minY) {
+            const pad = 16;
+            minX = Math.max(0, minX - pad);
+            minY = Math.max(0, minY - pad);
+            maxX = Math.min(width - 1, maxX + pad);
+            maxY = Math.min(height - 1, maxY + pad);
+            const cropW = maxX - minX + 1;
+            const cropH = maxY - minY + 1;
+            const croppedCanvas = document.createElement("canvas");
+            croppedCanvas.width = cropW;
+            croppedCanvas.height = cropH;
+            const cCtx = croppedCanvas.getContext("2d");
+            cCtx.drawImage(canvas, minX, minY, cropW, cropH, 0, 0, cropW, cropH);
+            const croppedUrl = croppedCanvas.toDataURL("image/png");
+            imgs.forEach(img => { img.src = croppedUrl; img.style.display = "block"; });
+            document.getElementById("pulseLogoFallback")?.classList.add("hidden");
+          }
+        } catch (e) { console.warn("Logo auto-crop skipped:", e); }
+      };
+      tempImg.onerror = () => {
+        imgs.forEach(img => (img.style.display = "none"));
+        document.getElementById("pulseLogoFallback")?.classList.remove("hidden");
+      };
+    }
+
+    async function loadRuntimeConfig() {
+      try {
+        const res = await fetch("/api/livekit");
+        if (res.ok) {
+          const remoteCfg = await res.json();
+          FANPICK_CONFIG = { ...FANPICK_CONFIG, ...remoteCfg };
+        }
+      } catch (_) {}
+
+      if (FANPICK_CONFIG.SUPABASE_URL && FANPICK_CONFIG.SUPABASE_ANON_KEY) {
+        sb = supabase.createClient(FANPICK_CONFIG.SUPABASE_URL, FANPICK_CONFIG.SUPABASE_ANON_KEY);
+        initEvent();
+      } else {
+        console.warn("Supabase config missing. Running in preview mode.");
+      }
+    }
+
+    async function initEvent() {
+      if (!sb) return;
+      try {
+        const { data } = await sb.from("events").select("*").eq("slug", eventSlug).single();
+        if (data) {
+          currentEvent = data;
+          document.getElementById("eventBadge").textContent = data.name;
+          updateCompetitionWindow();
+        }
+      } catch (err) { console.warn("Event lookup skipped:", err.message); }
+    }
+
+    async function startCamera() {
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+        document.getElementById("videoPreview").srcObject = mediaStream;
+        document.getElementById("pulseContainer").classList.add("hidden");
+        document.getElementById("cameraBox").classList.remove("hidden");
+      } catch (err) { alert("Camera access required: " + err.message); }
+    }
+
+    async function captureAndUpload() {
+      const name = document.getElementById("fanName").value.trim() || "Festival Fan";
+      const desiredPrize = document.getElementById("desiredPrize").value;
+      const btn = document.getElementById("submitBtn");
+      btn.disabled = true;
+      btn.textContent = "UPLOADING SELFIE...";
+
+      const video = document.getElementById("videoPreview");
+      const canvas = document.getElementById("canvasCapture");
+      canvas.width = video.videoWidth || 720;
+      canvas.height = video.videoHeight || 960;
+      const ctx = canvas.getContext("2d");
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const blob = await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.85));
+
+      if (!sb || !FANPICK_CONFIG.SUPABASE_URL) {
+        const localUrl = URL.createObjectURL(blob);
+        mediaStream?.getTracks().forEach(t => t.stop());
+        document.getElementById("stepEntry").classList.add("hidden");
+        document.getElementById("stepWaiting").classList.remove("hidden");
+        document.getElementById("submittedImg").src = localUrl;
+        document.getElementById("waitingPrizeText").textContent = `Desired: ${desiredPrize}`;
+        btn.disabled = false;
+        btn.textContent = "SEND SELFIE TO STAGE";
+        return;
+      }
+
+      try {
+        const fileName = `${eventSlug}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+        const { error: upErr } = await sb.storage.from("selfies").upload(fileName, blob, { contentType: "image/jpeg" });
+        if (upErr) throw upErr;
+        const { data: pub } = sb.storage.from("selfies").getPublicUrl(fileName);
+        const { data: row, error: insErr } = await sb.from("submissions").insert({
+          event_id: currentEvent?.id || null,
+          fan_name: name,
+          zone: desiredPrize,
+          prize_awarded: desiredPrize,
+          selfie_url: pub.publicUrl,
+          status: "pending"
+        }).select().single();
+        if (insErr) throw insErr;
+
+        mediaStream?.getTracks().forEach(t => t.stop());
+        document.getElementById("stepEntry").classList.add("hidden");
+        document.getElementById("stepWaiting").classList.remove("hidden");
+        document.getElementById("submittedImg").src = pub.publicUrl;
+        document.getElementById("waitingPrizeText").textContent = `Desired: ${desiredPrize}`;
+
+        sb.channel(`sub-${row.id}`)
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "submissions", filter: `id=eq.${row.id}` }, payload => {
+            if (payload.new.status === "winner") showWinner(payload.new);
+          })
+          .subscribe();
+      } catch (err) {
+        alert("Upload failed: " + err.message);
+        btn.disabled = false;
+        btn.textContent = "SEND SELFIE TO STAGE";
+      }
+    }
+
+    function showWinner(sub) {
+      document.getElementById("stepWaiting").classList.add("hidden");
+      document.getElementById("stepWinner").classList.remove("hidden");
+      document.getElementById("winnerImg").src = sub.selfie_url || "";
+      const prize = sub.prize_awarded || sub.zone || "VIP UPGRADE";
+      document.getElementById("winnerPrizeText").textContent = `${prize.toUpperCase()} UNLOCKED`;
+      document.getElementById("winnerPassCode").textContent = `PASS #${sub.pass_code || "FP-WIN"}`;
+      document.getElementById("winnerHostText").textContent = `PICKED BY ${(sub.picked_by_host || "THE DJ").toUpperCase()}`;
+    }
+
+    function demoGreenRoom() {
+      document.getElementById("stepEntry").classList.add("hidden");
+      document.getElementById("stepWaiting").classList.add("hidden");
+      document.getElementById("stepWinner").classList.remove("hidden");
+      const desiredPrize = document.getElementById("desiredPrize")?.value || "VIP Upgrade";
+      document.getElementById("winnerPrizeText").textContent = `${desiredPrize.toUpperCase()} UNLOCKED`;
+      document.getElementById("winnerPassCode").textContent = `PASS #FP-DEMO`;
+      document.getElementById("winnerHostText").textContent = `PICKED BY THE DJ • DEMO`;
+    }
+
+    async function joinGreenRoom() {
+      const btn = document.getElementById("liveStageBtn");
+      btn.disabled = true;
+      btn.textContent = "ENTERING GREEN ROOM...";
+      try {
+        const payload = {
+          room: eventSlug,
+          role: "winner",
+          name: document.getElementById("fanName")?.value?.trim() || "Winner"
+        };
+
+        const res = await fetch("/api/livekit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || "Token endpoint failed");
+        }
+
+        const data = await res.json();
+        const token = data.token;
+        const roomName = data.roomName || `greenroom-${eventSlug}`;
+        const wsUrl = data.wsUrl || FANPICK_CONFIG.LIVEKIT_WS_URL;
+        if (!token || !wsUrl) throw new Error("Missing LiveKit token or LIVEKIT_WS_URL");
+
+        document.getElementById("stepWinner").classList.add("hidden");
+        document.getElementById("stepGreenRoom").classList.remove("hidden");
+        document.getElementById("greenRoomName").textContent = roomName;
+        document.getElementById("greenRoomStatus").textContent = "CONNECTING...";
+
+        const LiveKitGlobal = window.LivekitClient || window.LiveKitClient;
+        livekitRoom = new LiveKitGlobal.Room();
+
+        livekitRoom
+          .on(LiveKitGlobal.RoomEvent.Disconnected, () => {
+            document.getElementById("greenRoomStatus").textContent = "DISCONNECTED";
+          })
+          .on(LiveKitGlobal.RoomEvent.LocalTrackPublished, publication => {
+            if (publication.track && publication.kind === "video") {
+              publication.track.attach(document.getElementById("greenRoomVideo"));
+            }
+          });
+
+        await livekitRoom.connect(wsUrl, token);
+        await livekitRoom.localParticipant.enableCameraAndMicrophone();
+
+        for (const pub of livekitRoom.localParticipant.videoTrackPublications.values()) {
+          if (pub.track) pub.track.attach(document.getElementById("greenRoomVideo"));
+        }
+
+        camEnabled = true;
+        micEnabled = true;
+        document.getElementById("toggleCamBtn").textContent = "CAMERA: ON";
+        document.getElementById("toggleMicBtn").textContent = "MIC: ON";
+        document.getElementById("greenRoomStatus").textContent = "LIVE ON STAGE";
+      } catch (err) {
+        alert("Green Room connection failed: " + err.message);
+        document.getElementById("stepGreenRoom").classList.add("hidden");
+        document.getElementById("stepWinner").classList.remove("hidden");
+        btn.disabled = false;
+        btn.textContent = "ENTER GREEN ROOM • GO LIVE ON STAGE";
+      }
+    }
+
+    async function toggleGreenRoomCamera() {
+      if (!livekitRoom) return;
+      camEnabled = !camEnabled;
+      await livekitRoom.localParticipant.setCameraEnabled(camEnabled);
+      document.getElementById("toggleCamBtn").textContent = camEnabled ? "CAMERA: ON" : "CAMERA: OFF";
+    }
+
+    async function toggleGreenRoomMic() {
+      if (!livekitRoom) return;
+      micEnabled = !micEnabled;
+      await livekitRoom.localParticipant.setMicrophoneEnabled(micEnabled);
+      document.getElementById("toggleMicBtn").textContent = micEnabled ? "MIC: ON" : "MIC: OFF";
+    }
+
+    async function leaveGreenRoom() {
+      if (livekitRoom) {
+        await livekitRoom.disconnect();
+        livekitRoom = null;
+      }
+      document.getElementById("stepGreenRoom").classList.add("hidden");
+      document.getElementById("stepWinner").classList.remove("hidden");
+      document.getElementById("liveStageBtn").disabled = false;
+      document.getElementById("liveStageBtn").textContent = "ENTER GREEN ROOM • GO LIVE ON STAGE";
+    }
+
+    updateCompetitionWindow();
+    setInterval(updateCompetitionWindow, 30000);
+    initCroppedBrandLogos();
+    loadRuntimeConfig();
+  </script>
+</body>
+</html>
