@@ -8,10 +8,18 @@ function sanitizeSlug(raw) {
   return SLUG_RE.test(s) ? s : "nye-2026";
 }
 
+function cleanSupabaseUrl(raw) {
+  return String(raw || "").trim().replace(/\/+$/, "");
+}
+
+function cleanWsUrl(raw) {
+  return String(raw || "").trim().replace(/^=+/, "").replace(/\/+$/, "");
+}
+
 async function isVerifiedWinner(submissionId, passCode) {
   if (!submissionId || !ID_RE.test(String(submissionId))) return false;
 
-  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseUrl = cleanSupabaseUrl(process.env.SUPABASE_URL);
   const key =
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.SUPABASE_ANON_KEY;
@@ -19,7 +27,7 @@ async function isVerifiedWinner(submissionId, passCode) {
   if (!supabaseUrl || !key) return false;
 
   const url =
-    `${supabaseUrl.replace(/\/$/, "")}/rest/v1/submissions` +
+    `${supabaseUrl}/rest/v1/submissions` +
     `?id=eq.${encodeURIComponent(submissionId)}` +
     `&select=id,status,pass_code&limit=1`;
 
@@ -39,7 +47,6 @@ async function isVerifiedWinner(submissionId, passCode) {
     const row = rows[0];
     if (row.status !== "winner") return false;
 
-    // If the database row has a pass_code, require the client to send the same one
     if (row.pass_code && String(passCode || "") !== String(row.pass_code)) {
       return false;
     }
@@ -50,13 +57,15 @@ async function isVerifiedWinner(submissionId, passCode) {
 }
 
 export default async function handler(req, res) {
+  const wsUrl = cleanWsUrl(process.env.LIVEKIT_WS_URL);
+
   // Public runtime config only (no secrets)
   if (req.method === "GET") {
     res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
     return res.status(200).json({
-      SUPABASE_URL: process.env.SUPABASE_URL || "",
+      SUPABASE_URL: cleanSupabaseUrl(process.env.SUPABASE_URL),
       SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY || "",
-      LIVEKIT_WS_URL: process.env.LIVEKIT_WS_URL || ""
+      LIVEKIT_WS_URL: wsUrl
     });
   }
 
@@ -64,7 +73,6 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const wsUrl = process.env.LIVEKIT_WS_URL;
   const apiKey = process.env.LIVEKIT_API_KEY;
   const apiSecret = process.env.LIVEKIT_API_SECRET;
 
@@ -82,7 +90,6 @@ export default async function handler(req, res) {
   const passCode = body.pass_code || "";
   const displayName = String(body.name || "Winner").trim().slice(0, 40) || "Winner";
 
-  // Allow host only if a server-side HOST_SECRET matches the header
   const hostSecret = req.headers["x-host-secret"];
   const isHost =
     Boolean(process.env.HOST_SECRET) &&
