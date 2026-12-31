@@ -158,12 +158,12 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Event Name *</label>
+            <label class="block text-[11px] text-slate-400 mb-1">Event Name (optional if Slug filled)</label>
             <input id="newEventName" type="text" placeholder="e.g. NYE 2026 Main Stage"
               class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
           </div>
           <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Event Slug (auto if blank)</label>
+            <label class="block text-[11px] text-slate-400 mb-1">Event Slug (used in link, e.g. roc1)</label>
             <input id="newEventSlug" type="text" placeholder="e.g. nye-2026"
               class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono" />
           </div>
@@ -174,7 +174,7 @@
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-1">Staff WhatsApp Number (optional)</label>
-            <input id="newEventWa" type="tel" placeholder="e.g. 27821234567"
+            <input id="newEventWa" type="tel" placeholder="e.g. 0605718867 or 27821234567"
               class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
           </div>
           <div>
@@ -404,6 +404,12 @@
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "")
         .slice(0, 40);
+    }
+
+    function formatWaPhone(raw) {
+      let digits = String(raw || "").replace(/\D/g, "");
+      if (digits.startsWith("0")) digits = "27" + digits.slice(1);
+      return digits;
     }
 
     function escapeHtml(str) {
@@ -704,40 +710,45 @@
     }
 
     async function createEvent() {
-      const name = document.getElementById("newEventName").value.trim();
-      let slug = document.getElementById("newEventSlug").value.trim().toLowerCase();
+      const nameInput = document.getElementById("newEventName").value.trim();
+      const slugRaw = document.getElementById("newEventSlug").value.trim();
       const venue = document.getElementById("newEventVenue").value.trim();
-      const wa = document.getElementById("newEventWa").value.trim();
+      const waRaw = document.getElementById("newEventWa").value.trim();
       const startVal = document.getElementById("newEventStart").value;
       const endVal = document.getElementById("newEventEnd").value;
       const claim = document.getElementById("newEventClaim").value.trim();
       const btn = document.getElementById("createEventBtn");
 
-      if (!name) {
-        setCreateMsg("Please enter an event name.", true);
+      const effectiveName = nameInput || slugRaw;
+      if (!effectiveName) {
+        setCreateMsg("Enter an Event Name or Event Slug.", true);
+        alert("Please enter an Event Name or Event Slug.");
         document.getElementById("newEventName").focus();
         return;
       }
 
-      if (!slug) slug = slugify(name);
+      let slug = slugify(slugRaw || effectiveName);
       if (!slug) slug = "event-" + Date.now().toString(36);
 
-      // Auto make unique slug if already exists
       let uniqueSlug = slug;
       let counter = 2;
       while (eventsData.some(e => (e.slug || "").toLowerCase() === uniqueSlug.toLowerCase())) {
-        uniqueSlug = `${slug}-${counter}`;
-        counter++;
+        uniqueSlug = `${slug}-${counter++}`;
       }
       slug = uniqueSlug;
 
+      if (!sb) {
+        alert("Supabase is not ready yet. Refresh and log in again.");
+        return;
+      }
+
       btn.disabled = true;
       btn.textContent = "CREATING EVENT...";
-      setCreateMsg("", false);
+      setCreateMsg("Saving event to Supabase...", false);
 
       const insertPayload = {
         slug,
-        name,
+        name: effectiveName,
         venue: venue || null,
         status: "active",
         claim_instructions: claim || null,
@@ -749,12 +760,12 @@
         const { data, error } = await sb
           .from("events")
           .insert(insertPayload)
-          .select()
-          .single();
+          .select();
 
         if (error) throw error;
 
-        lastCreatedEvent = data;
+        const created = Array.isArray(data) && data.length ? data[0] : { ...insertPayload, id: "new" };
+        lastCreatedEvent = created;
 
         // Clear form
         document.getElementById("newEventName").value = "";
@@ -766,23 +777,21 @@
         document.getElementById("newEventClaim").value = "";
 
         await loadAll();
-        renderCreatedResult(data);
-        setCreateMsg(`Event created successfully: ${data.name}`, false);
+        renderCreatedResult(created, waRaw);
+        setCreateMsg(`Event created: ${created.name} (slug: ${created.slug})`, false);
         showToast("Event created & links generated");
       } catch (err) {
-        console.error(err);
-        setCreateMsg("Could not create event: " + err.message, true);
-        alert(
-          "Could not create event:\n" + err.message +
-          "\n\nMake sure you ran the SQL in Supabase (events columns + RLS policies)."
-        );
+        console.error("createEvent error:", err);
+        const msg = err?.message || "Unknown error";
+        setCreateMsg("Could not create event: " + msg, true);
+        alert("Could not create event:\n" + msg + "\n\nCheck that the events SQL + RLS policies are applied in Supabase.");
       } finally {
         btn.disabled = false;
         btn.textContent = "CREATE EVENT & GENERATE LINKS";
       }
     }
 
-    function renderCreatedResult(ev) {
+    function renderCreatedResult(ev, waNumberOverride) {
       const box = document.getElementById("createdResult");
       if (!ev) {
         box.classList.add("hidden");
@@ -791,9 +800,7 @@
       }
 
       const { fanLink, staffLink } = getEventLinks(ev);
-      const claim = ev.claim_instructions ? `\nPrize Claim: ${ev.claim_instructions}` : "";
-      const waMsg =
-        `🎉 ${ev.name} — Fanpick Live\n\nFan Selfie Link:\n${fanLink}\n\nStaff DJ/MC Console:\n${staffLink}${claim}\n\nWinner rounds every 2 hours!`;
+      const waValue = waNumberOverride || document.getElementById("newEventWa")?.value || "";
 
       box.classList.remove("hidden");
       box.innerHTML = `
@@ -823,10 +830,10 @@
           </div>
 
           <div class="flex flex-wrap gap-2 items-center bg-black border border-slate-800 rounded-xl p-3">
-            <input id="waPhone-created" type="tel" value="${escapeHtml(document.getElementById('newEventWa')?.value || '')}"
-              placeholder="Staff WhatsApp number (e.g. 27821234567)"
+            <input id="waPhone-created" type="tel" value="${escapeHtml(waValue)}"
+              placeholder="Staff WhatsApp number (e.g. 0605718867)"
               class="flex-1 min-w-[180px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs" />
-            <button type="button" onclick="sendCreatedToWhatsApp('${escapeHtml(fanLink)}','${escapeHtml(staffLink)}','${escapeHtml(ev.name)}','${escapeHtml(ev.claim_instructions || '')}')"
+            <button type="button" onclick="sendCreatedToWhatsApp()"
               class="bg-green-600 hover:bg-green-500 text-white font-extrabold px-4 py-2 rounded-lg text-xs">
               SEND VIA WHATSAPP
             </button>
@@ -835,15 +842,19 @@
       `;
     }
 
-    function sendCreatedToWhatsApp(fanLink, staffLink, evName, claim) {
+    function sendCreatedToWhatsApp() {
+      if (!lastCreatedEvent) return;
+      const { fanLink, staffLink } = getEventLinks(lastCreatedEvent);
       const phoneEl = document.getElementById("waPhone-created");
-      const phone = phoneEl ? phoneEl.value.replace(/[^\d]/g, "") : "";
+      const phone = formatWaPhone(phoneEl ? phoneEl.value : "");
+      const claim = lastCreatedEvent.claim_instructions ? `\nPrize Claim: ${lastCreatedEvent.claim_instructions}` : "";
       const msg =
-        `🎉 ${evName} — Fanpick Live\n\n` +
+        `🎉 ${lastCreatedEvent.name} — Fanpick Live\n\n` +
         `Fan Selfie Link:\n${fanLink}\n\n` +
         `Staff DJ/MC Console:\n${staffLink}` +
-        (claim ? `\n\nPrize Claim: ${claim}` : "") +
+        claim +
         `\n\nWinner rounds every 2 hours!`;
+
       const url = phone
         ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
         : `https://wa.me/?text=${encodeURIComponent(msg)}`;
@@ -863,7 +874,7 @@
         `\n\nWinner rounds every 2 hours!`;
 
       const phoneEl = document.getElementById(`waPhone-${ev.id}`);
-      const phone = phoneEl ? phoneEl.value.replace(/[^\d]/g, "") : "";
+      const phone = formatWaPhone(phoneEl ? phoneEl.value : "");
       const url = phone
         ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
         : `https://wa.me/?text=${encodeURIComponent(msg)}`;
@@ -940,7 +951,7 @@
           </div>
 
           <div class="flex flex-wrap gap-2 items-center bg-black border border-slate-800 rounded-xl p-3">
-            <input id="waPhone-${ev.id}" type="tel" placeholder="Staff WhatsApp number (e.g. 27821234567)"
+            <input id="waPhone-${ev.id}" type="tel" placeholder="Staff WhatsApp number (e.g. 0605718867)"
               class="flex-1 min-w-[180px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs" />
             <button type="button" onclick="sendEventToWhatsApp('${ev.id}')"
               class="bg-green-600 hover:bg-green-500 text-white font-extrabold px-4 py-2 rounded-lg text-xs">
