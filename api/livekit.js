@@ -16,14 +16,34 @@ function cleanWsUrl(raw) {
   return String(raw || "").trim().replace(/^=+/, "").replace(/\/+$/, "");
 }
 
+async function getSupabaseUserFromJwt(authHeader) {
+  const supabaseUrl = cleanSupabaseUrl(process.env.SUPABASE_URL);
+  const anonKey = process.env.SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !anonKey || !authHeader?.startsWith("Bearer ")) return null;
+
+  const jwt = authHeader.slice(7).trim();
+  if (!jwt) return null;
+
+  try {
+    const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${jwt}`,
+        Accept: "application/json"
+      }
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (_) {
+    return null;
+  }
+}
+
 async function isVerifiedWinner(submissionId, passCode) {
   if (!submissionId || !ID_RE.test(String(submissionId))) return false;
 
   const supabaseUrl = cleanSupabaseUrl(process.env.SUPABASE_URL);
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_ANON_KEY;
-
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
   if (!supabaseUrl || !key) return false;
 
   const url =
@@ -59,7 +79,7 @@ async function isVerifiedWinner(submissionId, passCode) {
 export default async function handler(req, res) {
   const wsUrl = cleanWsUrl(process.env.LIVEKIT_WS_URL);
 
-  // Public runtime config only (no secrets)
+  // Public runtime config
   if (req.method === "GET") {
     res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=300");
     return res.status(200).json({
@@ -75,7 +95,6 @@ export default async function handler(req, res) {
 
   const apiKey = process.env.LIVEKIT_API_KEY;
   const apiSecret = process.env.LIVEKIT_API_SECRET;
-
   if (!wsUrl || !apiKey || !apiSecret) {
     return res.status(500).json({
       error: "Missing LIVEKIT_WS_URL, LIVEKIT_API_KEY, or LIVEKIT_API_SECRET"
@@ -86,25 +105,35 @@ export default async function handler(req, res) {
   const slug = sanitizeSlug(body.room || "nye-2026");
   const roomName = `greenroom-${slug}`;
 
+  // Check if caller is an authenticated staff member
+  const staffUser = await getSupabaseUserFromJwt(req.headers.authorization);
+  const isHost = Boolean(staffUser && staffUser.id);
+
+  let displayName = String(body.name || "").trim().slice(0, 40);
   const submissionId = body.submission_id || "";
   const passCode = body.pass_code || "";
-  const displayName = String(body.name || "Winner").trim().slice(0, 40) || "Winner";
 
-  const hostSecret = req.headers["x-host-secret"];
-  const isHost =
-    Boolean(process.env.HOST_SECRET) &&
-    hostSecret === process.env.HOST_SECRET;
-
-  const role = isHost ? "host" : "winner";
-
-  if (!isHost) {
+  if (isHost) {
+    // Host / Staff token
+    if (!displayName) {
+      displayName =
+        staffUser.user_metadata?.dj_name ||
+        staffUser.user_metadata?.full_name ||
+        staffUser.email ||
+        "Host";
+    }
+  } else {
+    // Fan winner token — verify in Supabase that status = 'winner'
     const verified = await isVerifiedWinner(submissionId, passCode);
     if (!verified) {
       return res.status(403).json({
         error: "Unauthorized: winner verification failed"
       });
     }
+    displayName = displayName || "Winner";
   }
+
+  const role = isHost ? "host" : "winner";
 
   const httpUrl = wsUrl
     .replace(/^wss:\/\//i, "https://")
@@ -119,13 +148,9 @@ export default async function handler(req, res) {
       departureTimeout: 30,
       maxParticipants: 20
     });
-  } catch (_) {
-    // Room already exists — safe to ignore
-  }
+  } catch (_) {}
 
-  const identity = `${role}-${Date.now()}-${Math.random()
-    .toString(36)
-    .slice(2, 6)}`;
+  const identity = `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
   const at = new AccessToken(apiKey, apiSecret, {
     identity,
@@ -144,6 +169,7 @@ export default async function handler(req, res) {
   return res.status(200).json({
     token: await at.toJwt(),
     roomName,
-    wsUrl
+    wsUrl,
+    role
   });
 }
