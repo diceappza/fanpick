@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>fanpick — Diceapp Admin Dashboard</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root { color-scheme: dark; }
+    html, body {
+      background: #000000;
+      color: #ffffff;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .brand-glow {
+      box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.45), 0 0 35px rgba(59, 130, 246, 0.18);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-black text-white">
+
+  <!-- AUTH GATE -->
+  <div id="authGate" class="min-h-screen flex items-center justify-center p-5">
+    <div class="w-full max-w-sm bg-slate-950 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-2xl brand-glow">
+      <div class="text-center space-y-1">
+        <div class="text-[11px] uppercase tracking-[0.25em] text-blue-400 font-extrabold">diceapp.co.za</div>
+        <h1 class="text-xl font-black tracking-tight">ADMIN DASHBOARD</h1>
+        <p class="text-xs text-slate-400">Manage event links, fan pool, winners & prizes.</p>
+      </div>
+
+      <div id="authTabs" class="grid grid-cols-2 gap-2 bg-slate-900 p-1 rounded-xl">
+        <button id="tabLoginBtn" type="button" onclick="showAuthView('login')" class="bg-blue-600 text-white font-extrabold py-2 rounded-lg text-xs uppercase tracking-wider">
+          LOGIN
+        </button>
+        <button id="tabSignupBtn" type="button" onclick="showAuthView('signup')" class="text-slate-400 font-extrabold py-2 rounded-lg text-xs uppercase tracking-wider">
+          CREATE ADMIN
+        </button>
+      </div>
+
+      <!-- LOGIN -->
+      <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-3">
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Admin Email</label>
+          <input id="loginEmail" type="email" required autocomplete="username" placeholder="admin@diceapp.co.za"
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Password</label>
+          <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Password"
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500" />
+        </div>
+        <button id="loginBtn" type="submit" class="w-full bg-blue-600 hover:bg-blue-500 font-extrabold py-3.5 rounded-xl text-sm">
+          LOGIN
+        </button>
+        <div class="flex justify-between text-[11px] pt-1">
+          <button type="button" onclick="showAuthView('forgot-password')" class="text-blue-400 underline">Forgot password?</button>
+          <button type="button" onclick="showAuthView('forgot-username')" class="text-blue-400 underline">Forgot username?</button>
+        </div>
+      </form>
+
+      <!-- SIGNUP -->
+      <form id="signupForm" onsubmit="handleSignup(event)" class="hidden space-y-3">
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Admin Email (Username)</label>
+          <input id="signupEmail" type="email" required autocomplete="email" placeholder="admin@diceapp.co.za"
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Password (min 8)</label>
+          <input id="signupPassword" type="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500" />
+        </div>
+        <div>
+          <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Verify Password</label>
+          <input id="signupConfirm" type="password" required minlength="8" autocomplete="new-password" placeholder="Repeat password"
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500" />
+        </div>
+        <button id="signupBtn" type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold py-3.5 rounded-xl text-sm">
+          CREATE ADMIN ACCOUNT
+        </button>
+        <p class="text-[11px] text-slate-500 text-center">
+          First registered account automatically becomes Admin. Duplicate registration is blocked.
+        </p>
+      </form>
+
+      <!-- FORGOT PASSWORD -->
+      <form id="forgotPasswordForm" onsubmit="handleForgotPassword(event)" class="hidden space-y-3">
+        <h2 class="text-sm font-extrabold text-blue-300">Reset Password</h2>
+        <input id="resetEmail" type="email" required placeholder="Your admin email"
+          class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm" />
+        <button id="resetBtn" type="submit" class="w-full bg-blue-600 font-extrabold py-3 rounded-xl text-sm">SEND RESET LINK</button>
+        <button type="button" onclick="showAuthView('login')" class="w-full text-xs text-slate-400 underline">Back to Login</button>
+      </form>
+
+      <!-- FORGOT USERNAME -->
+      <div id="forgotUsernameView" class="hidden space-y-3">
+        <h2 class="text-sm font-extrabold text-blue-300">Forgot Username?</h2>
+        <p class="text-xs text-slate-300">Your username is the admin email address you registered with.</p>
+        <input id="lookupEmail" type="email" placeholder="Enter your email"
+          class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm" />
+        <button type="button" onclick="handleForgotUsername()" class="w-full bg-slate-800 border border-slate-600 font-bold py-3 rounded-xl text-xs">CHECK EMAIL</button>
+        <button type="button" onclick="showAuthView('login')" class="w-full text-xs text-slate-400 underline">Back to Login</button>
+      </div>
+
+      <p id="authMessage" class="hidden text-xs text-center font-semibold px-2"></p>
+    </div>
+  </div>
+
+  <!-- MAIN DASHBOARD -->
+  <div id="dashboardApp" class="hidden min-h-screen max-w-7xl mx-auto p-3 sm:p-5 space-y-4">
+
+    <!-- Header -->
+    <header class="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-[10px] uppercase tracking-[0.2em] text-blue-400 font-extrabold">FANPICK ADMIN</span>
+          <span class="text-[10px] uppercase bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 px-2.5 py-0.5 rounded-full">diceapp.co.za</span>
+        </div>
+        <h1 class="text-lg font-black tracking-tight mt-1">Event Links & Winner Control</h1>
+        <div class="text-xs text-slate-400 mt-0.5">Signed in as <strong id="adminEmailLabel" class="text-white"></strong></div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" onclick="loadAll()" class="text-xs font-bold bg-slate-900 border border-slate-700 hover:bg-slate-800 px-3 py-2 rounded-xl">
+          REFRESH
+        </button>
+        <button type="button" onclick="logoutAdmin()" class="text-xs font-bold bg-slate-900 border border-slate-700 hover:bg-slate-800 px-3 py-2 rounded-xl text-slate-300">
+          LOGOUT
+        </button>
+      </div>
+    </header>
+
+    <!-- TABS -->
+    <nav class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <button id="navEvents" type="button" onclick="switchTab('events')" class="bg-blue-600 text-white font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider">
+        EVENTS & LINKS
+      </button>
+      <button id="navUsers" type="button" onclick="switchTab('users')" class="bg-slate-900 border border-slate-800 text-slate-300 font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider">
+        USERS DATABASE (<span id="usersCount">0</span>)
+      </button>
+      <button id="navWinners" type="button" onclick="switchTab('winners')" class="bg-slate-900 border border-slate-800 text-slate-300 font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider">
+        WINNERS & PRIZES (<span id="winnersCount">0</span>)
+      </button>
+      <button id="navStaff" type="button" onclick="switchTab('staff')" class="bg-slate-900 border border-slate-800 text-slate-300 font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider">
+        STAFF / DJs (<span id="staffCount">0</span>)
+      </button>
+    </nav>
+
+    <!-- TAB: EVENTS & LINKS -->
+    <section id="tabEvents" class="space-y-4 pb-8">
+
+      <!-- Create Event -->
+      <div class="bg-slate-950 border border-blue-500/40 rounded-2xl p-4 space-y-3">
+        <h2 class="text-sm font-extrabold text-blue-300 uppercase tracking-wider">Create Event & Individual Link</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Event Name</label>
+            <input id="newEventName" type="text" placeholder="e.g. NYE 2026 Main Stage"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Event Slug (link name)</label>
+            <input id="newEventSlug" type="text" placeholder="e.g. nye-2026 (auto if blank)"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Venue</label>
+            <input id="newEventVenue" type="text" placeholder="e.g. VIP Deck / Main Arena"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Staff WhatsApp Number (optional, for direct send)</label>
+            <input id="newEventWa" type="tel" placeholder="e.g. 27821234567"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Competition Start (optional)</label>
+            <input id="newEventStart" type="datetime-local"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Competition End (optional)</label>
+            <input id="newEventEnd" type="datetime-local"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Prize Claim / Redemption Instructions (shown to winners)</label>
+          <textarea id="newEventClaim" rows="2" placeholder="e.g. Show your PASS # at the VIP Prize Desk before 02:00 to collect your prize."
+            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm"></textarea>
+        </div>
+
+        <button id="createEventBtn" type="button" onclick="createEvent()"
+          class="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-6 py-3 rounded-xl text-sm">
+          CREATE EVENT & GENERATE LINKS
+        </button>
+      </div>
+
+      <!-- Event List -->
+      <div id="eventsList" class="space-y-4"></div>
+      <div id="eventsEmpty" class="hidden text-center text-slate-500 text-sm py-12 border border-dashed border-slate-800 rounded-2xl">
+        No events created yet. Create your first event above.
+      </div>
+    </section>
+
+    <!-- TAB: USERS DATABASE -->
+    <section id="tabUsers" class="hidden space-y-3 pb-8">
+      <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3 flex flex-wrap gap-2 items-center">
+        <input id="userSearch" type="text" oninput="renderUsers()" placeholder="Search fan name..."
+          class="flex-1 min-w-[160px] bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm" />
+        <select id="userEventFilter" onchange="renderUsers()"
+          class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm">
+          <option value="">All Events</option>
+        </select>
+        <select id="userStatusFilter" onchange="renderUsers()"
+          class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm">
+          <option value="">All Statuses</option>
+          <option value="pending">Pending (In Pool)</option>
+          <option value="winner">Winner</option>
+          <option value="skipped">Skipped</option>
+        </select>
+      </div>
+      <div id="usersList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      <div id="usersEmpty" class="hidden text-center text-slate-500 text-sm py-12 border border-dashed border-slate-800 rounded-2xl">
+        No user submissions match.
+      </div>
+    </section>
+
+    <!-- TAB: WINNERS & PRIZES -->
+    <section id="tabWinners" class="hidden space-y-3 pb-8">
+      <div class="bg-slate-950 border border-emerald-500/40 rounded-2xl p-3 text-xs text-slate-300">
+        Winners picked by staff on <strong>staff.diceapp.co.za</strong> appear here automatically. Edit prize details / claim status so the fan sees exact redemption info.
+      </div>
+      <div id="winnersList" class="space-y-3"></div>
+      <div id="winnersEmpty" class="hidden text-center text-slate-500 text-sm py-12 border border-dashed border-slate-800 rounded-2xl">
+        No winners yet.
+      </div>
+    </section>
+
+    <!-- TAB: STAFF / DJs -->
+    <section id="tabStaff" class="hidden space-y-3 pb-8">
+      <div id="staffList" class="space-y-2"></div>
+      <div id="staffEmpty" class="hidden text-center text-slate-500 text-sm py-12 border border-dashed border-slate-800 rounded-2xl">
+        No staff accounts registered yet.
+      </div>
+    </section>
+
+    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-emerald-500 text-black font-extrabold text-xs px-4 py-2.5 rounded-full shadow-2xl"></div>
+  </div>
+
+  <!-- EDIT WINNER MODAL -->
+  <div id="winnerModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-950 border border-emerald-500/50 rounded-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-emerald-300 uppercase">Edit Winner & Prize</h3>
+        <button type="button" onclick="closeWinnerModal()" class="text-slate-400 text-lg leading-none">✕</button>
+      </div>
+
+      <input id="modalSubmissionId" type="hidden" />
+
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Prize Awarded / Name</label>
+        <input id="modalPrize" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Pass Code</label>
+        <input id="modalPassCode" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono" />
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Prize Details / Claim Instructions (shown to fan)</label>
+        <textarea id="modalClaimNotes" rows="3" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm"></textarea>
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Claim Status</label>
+        <select id="modalClaimStatus" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm">
+          <option value="pending_claim">Pending Claim</option>
+          <option value="claimed">Claimed / Collected</option>
+        </select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" onclick="closeWinnerModal()" class="bg-slate-800 border border-slate-600 font-bold py-3 rounded-xl text-xs">CANCEL</button>
+        <button type="button" onclick="saveWinnerModal()" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold py-3 rounded-xl text-xs">SAVE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT EVENT MODAL -->
+  <div id="eventModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-950 border border-blue-500/50 rounded-2xl p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-blue-300 uppercase">Edit Event</h3>
+        <button type="button" onclick="closeEventModal()" class="text-slate-400 text-lg leading-none">✕</button>
+      </div>
+
+      <input id="editEventId" type="hidden" />
+
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Event Name</label>
+        <input id="editEventName" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Slug (link name)</label>
+        <input id="editEventSlug" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono" />
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Venue</label>
+        <input id="editEventVenue" type="text" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Status</label>
+        <select id="editEventStatus" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm">
+          <option value="active">Active</option>
+          <option value="ended">Ended</option>
+          <option value="draft">Draft</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-[11px] text-slate-400 mb-1">Prize Claim / Redemption Instructions</label>
+        <textarea id="editEventClaim" rows="3" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm"></textarea>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" onclick="closeEventModal()" class="bg-slate-800 border border-slate-600 font-bold py-3 rounded-xl text-xs">CANCEL</button>
+        <button type="button" onclick="saveEventModal()" class="bg-blue-600 hover:bg-blue-500 font-extrabold py-3 rounded-xl text-xs">SAVE EVENT</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let sb = null;
+    let FANPICK_CONFIG = {};
+    let adminUser = null;
+
+    let eventsData = [];
+    let submissionsData = [];
+    let staffData = [];
+    let activeTab = "events";
+
+    const FAN_ORIGIN = "https://fanpick.diceapp.co.za";
+    const STAFF_ORIGIN = "https://staff.diceapp.co.za";
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      if (!t) return;
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => t.classList.add("hidden"), 3500);
+    }
+
+    function showAuthMessage(msg, isError = true) {
+      const el = document.getElementById("authMessage");
+      el.textContent = msg;
+      el.className = `text-xs text-center font-semibold px-2 ${isError ? "text-red-400" : "text-emerald-400"}`;
+      el.classList.remove("hidden");
+    }
+
+    function clearAuthMessage() {
+      document.getElementById("authMessage").classList.add("hidden");
+    }
+
+    function showAuthView(view) {
+      clearAuthMessage();
+      document.getElementById("loginForm").classList.toggle("hidden", view !== "login");
+      document.getElementById("signupForm").classList.toggle("hidden", view !== "signup");
+      document.getElementById("forgotPasswordForm").classList.toggle("hidden", view !== "forgot-password");
+      document.getElementById("forgotUsernameView").classList.toggle("hidden", view !== "forgot-username");
+
+      const isLogin = view === "login";
+      const isSignup = view === "signup";
+      document.getElementById("authTabs").classList.toggle("hidden", !isLogin && !isSignup);
+
+      document.getElementById("tabLoginBtn").className = isLogin
+        ? "bg-blue-600 text-white font-extrabold py-2 rounded-lg text-xs uppercase tracking-wider"
+        : "text-slate-400 font-extrabold py-2 rounded-lg text-xs uppercase tracking-wider";
+      document.getElementById("tabSignupBtn").className = isSignup
+        ? "bg-emerald-500 text-black font-extrabold py-2 rounded-lg text-xs uppercase tracking-wider"
+        : "text-slate-400 font-extrabold py-2 rounded-lg text-xs uppercase tracking-wider";
+    }
+
+    function slugify(str) {
+      return String(str || "")
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 40);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function formatDateShort(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (isNaN(d)) return "";
+      return d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    }
+
+    async function loadRuntimeConfig() {
+      try {
+        const res = await fetch("/api/livekit");
+        if (res.ok) FANPICK_CONFIG = await res.json();
+      } catch (_) {}
+
+      if (FANPICK_CONFIG.SUPABASE_URL && FANPICK_CONFIG.SUPABASE_ANON_KEY) {
+        sb = supabase.createClient(FANPICK_CONFIG.SUPABASE_URL, FANPICK_CONFIG.SUPABASE_ANON_KEY);
+      } else {
+        showAuthMessage("Missing Supabase configuration on /api/livekit");
+        return;
+      }
+
+      const { data: { session } } = await sb.auth.getSession();
+      if (session?.user) {
+        await checkAdminAndEnter(session.user);
+      } else {
+        showAuthView("login");
+      }
+    }
+
+    async function checkAdminAndEnter(user) {
+      adminUser = user;
+
+      try {
+        // Check existing profile
+        const { data: profile } = await sb
+          .from("staff_profiles")
+          .select("id, role, dj_name, email")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (profile && profile.role === "admin") {
+          await enterDashboard(user);
+          return;
+        }
+
+        // Check how many admins exist
+        const { count } = await sb
+          .from("staff_profiles")
+          .select("id", { count: "exact", head: true })
+          .eq("role", "admin");
+
+        if (!count || count === 0) {
+          // First account becomes admin
+          const prefix = (user.email || "admin").split("@")[0];
+          await sb.from("staff_profiles").upsert({
+            id: user.id,
+            email: user.email,
+            role: "admin",
+            dj_name: prefix
+          });
+          await enterDashboard(user);
+          showToast("First account promoted to Admin");
+          return;
+        }
+
+        // Not admin
+        await sb.auth.signOut();
+        showAuthView("login");
+        showAuthMessage("This account is staff, not admin. Open staff.diceapp.co.za instead.");
+      } catch (err) {
+        showAuthMessage("Admin check failed: " + err.message);
+      }
+    }
+
+    async function enterDashboard(user) {
+      document.getElementById("adminEmailLabel").textContent = user.email || "";
+      document.getElementById("authGate").classList.add("hidden");
+      document.getElementById("dashboardApp").classList.remove("hidden");
+      await loadAll();
+      subscribeRealtime();
+    }
+
+    async function handleSignup(e) {
+      e.preventDefault();
+      clearAuthMessage();
+      const email = document.getElementById("signupEmail").value.trim();
+      const password = document.getElementById("signupPassword").value;
+      const confirm = document.getElementById("signupConfirm").value;
+      const btn = document.getElementById("signupBtn");
+
+      if (password.length < 8) return showAuthMessage("Password must be at least 8 characters.");
+      if (password !== confirm) return showAuthMessage("Passwords do not match.");
+
+      btn.disabled = true;
+      btn.textContent = "CREATING...";
+
+      try {
+        const { data, error } = await sb.auth.signUp({ email, password });
+        if (error) {
+          const m = (error.message || "").toLowerCase();
+          if (m.includes("already") || m.includes("registered")) {
+            showAuthMessage("Email already registered. Please log in.");
+          } else {
+            showAuthMessage(error.message);
+          }
+          return;
+        }
+
+        if (data?.user?.id) {
+          await sb.from("staff_profiles").upsert({
+            id: data.user.id,
+            email,
+            role: "admin",
+            dj_name: email.split("@")[0]
+          });
+        }
+
+        if (data?.session?.user) {
+          await checkAdminAndEnter(data.session.user);
+        } else {
+          showAuthMessage("Account created. Please log in.", false);
+          document.getElementById("loginEmail").value = email;
+          showAuthView("login");
+        }
+      } catch (err) {
+        showAuthMessage(err.message || "Signup failed");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "CREATE ADMIN ACCOUNT";
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      clearAuthMessage();
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPassword").value;
+      const btn = document.getElementById("loginBtn");
+
+      btn.disabled = true;
+      btn.textContent = "LOGGING IN...";
+
+      try {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) return showAuthMessage(error.message || "Login failed");
+        await checkAdminAndEnter(data.user);
+      } catch (err) {
+        showAuthMessage(err.message || "Login failed");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "LOGIN";
+      }
+    }
+
+    async function handleForgotPassword(e) {
+      e.preventDefault();
+      const email = document.getElementById("resetEmail").value.trim();
+      const btn = document.getElementById("resetBtn");
+      btn.disabled = true;
+      btn.textContent = "SENDING...";
+      try {
+        const { error } = await sb.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}${window.location.pathname}?reset=1`
+        });
+        if (error) showAuthMessage(error.message);
+        else showAuthMessage("Reset link sent if email exists.", false);
+      } catch (err) {
+        showAuthMessage(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "SEND RESET LINK";
+      }
+    }
+
+    async function handleForgotUsername() {
+      clearAuthMessage();
+      const email = document.getElementById("lookupEmail").value.trim().toLowerCase();
+      if (!email) return showAuthMessage("Enter email");
+      const { data } = await sb.from("staff_profiles").select("email").eq("email", email).limit(1);
+      if (data && data.length) showAuthMessage(`Username found: ${data[0].email}`, false);
+      else showAuthMessage("No account found for that email.");
+    }
+
+    async function logoutAdmin() {
+      try { await sb.auth.signOut(); } catch (_) {}
+      adminUser = null;
+      document.getElementById("dashboardApp").classList.add("hidden");
+      document.getElementById("authGate").classList.remove("hidden");
+      document.getElementById("loginPassword").value = "";
+      showAuthView("login");
+    }
+
+    async function loadAll() {
+      await Promise.all([loadEvents(), loadSubmissions(), loadStaff()]);
+      populateEventFilters();
+      renderEvents();
+      renderUsers();
+      renderWinners();
+      renderStaff();
+      updateCounts();
+    }
+
+    async function loadEvents() {
+      const { data, error } = await sb.from("events").select("*").order("created_at", { ascending: false });
+      if (!error) eventsData = data || [];
+    }
+
+    async function loadSubmissions() {
+      const { data, error } = await sb.from("submissions").select("*").order("created_at", { ascending: false });
+      if (!error) submissionsData = data || [];
+      // fallback order by id if created_at missing values
+      submissionsData.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+    }
+
+    async function loadStaff() {
+      const { data, error } = await sb.from("staff_profiles").select("*").order("email", { ascending: true });
+      if (!error) staffData = data || [];
+    }
+
+    let realtimeTimer = null;
+    function subscribeRealtime() {
+      if (!sb) return;
+      if (window.__dashChannel) { try { sb.removeChannel(window.__dashChannel); } catch (_) {} }
+      window.__dashChannel = sb.channel("dashboard-sync")
+        .on("postgres_changes", { event: "*", schema: "public", table: "submissions" }, () => {
+          clearTimeout(realtimeTimer);
+          realtimeTimer = setTimeout(loadAll, 400);
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "events" }, () => {
+          clearTimeout(realtimeTimer);
+          realtimeTimer = setTimeout(loadAll, 400);
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "staff_profiles" }, () => {
+          clearTimeout(realtimeTimer);
+          realtimeTimer = setTimeout(loadAll, 400);
+        })
+        .subscribe();
+
+      clearInterval(window.__dashPoll);
+      window.__dashPoll = setInterval(loadAll, 8000);
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.getElementById("tabEvents").classList.toggle("hidden", tab !== "events");
+      document.getElementById("tabUsers").classList.toggle("hidden", tab !== "users");
+      document.getElementById("tabWinners").classList.toggle("hidden", tab !== "winners");
+      document.getElementById("tabStaff").classList.toggle("hidden", tab !== "staff");
+
+      const base = "font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider";
+      document.getElementById("navEvents").className = tab === "events" ? `bg-blue-600 text-white ${base}` : `bg-slate-900 border border-slate-800 text-slate-300 ${base}`;
+      document.getElementById("navUsers").className = tab === "users" ? `bg-blue-600 text-white ${base}` : `bg-slate-900 border border-slate-800 text-slate-300 ${base}`;
+      document.getElementById("navWinners").className = tab === "winners" ? `bg-emerald-600 text-black ${base}` : `bg-slate-900 border border-slate-800 text-slate-300 ${base}`;
+      document.getElementById("navStaff").className = tab === "staff" ? `bg-blue-600 text-white ${base}` : `bg-slate-900 border border-slate-800 text-slate-300 ${base}`;
+    }
+
+    function updateCounts() {
+      document.getElementById("usersCount").textContent = submissionsData.length;
+      document.getElementById("winnersCount").textContent = submissionsData.filter(s => s.status === "winner").length;
+      document.getElementById("staffCount").textContent = staffData.length;
+    }
+
+    function populateEventFilters() {
+      const sel = document.getElementById("userEventFilter");
+      const current = sel.value;
+      sel.innerHTML = `<option value="">All Events</option>`;
+      eventsData.forEach(ev => {
+        const opt = document.createElement("option");
+        opt.value = ev.id;
+        opt.textContent = ev.name || ev.slug;
+        sel.appendChild(opt);
+      });
+      sel.value = current || "";
+    }
+
+    async function createEvent() {
+      const name = document.getElementById("newEventName").value.trim();
+      let slug = document.getElementById("newEventSlug").value.trim().toLowerCase();
+      const venue = document.getElementById("newEventVenue").value.trim();
+      const wa = document.getElementById("newEventWa").value.trim();
+      const startVal = document.getElementById("newEventStart").value;
+      const endVal = document.getElementById("newEventEnd").value;
+      const claim = document.getElementById("newEventClaim").value.trim();
+      const btn = document.getElementById("createEventBtn");
+
+      if (!name) return alert("Enter event name");
+      if (!slug) slug = slugify(name);
+      if (!slug) return alert("Enter event slug");
+
+      btn.disabled = true;
+      btn.textContent = "CREATING...";
+
+      try {
+        const { data, error } = await sb.from("events").insert({
+          slug,
+          name,
+          venue,
+          status: "active",
+          claim_instructions: claim || null,
+          start_time: startVal ? new Date(startVal).toISOString() : null,
+          end_time: endVal ? new Date(endVal).toISOString() : null
+        }).select().single();
+
+        if (error) throw error;
+
+        // Clear form
+        document.getElementById("newEventName").value = "";
+        document.getElementById("newEventSlug").value = "";
+        document.getElementById("newEventVenue").value = "";
+        document.getElementById("newEventWa").value = "";
+        document.getElementById("newEventStart").value = "";
+        document.getElementById("newEventEnd").value = "";
+        document.getElementById("newEventClaim").value = "";
+
+        await loadAll();
+        showToast("Event created: " + slug);
+      } catch (err) {
+        alert("Could not create event: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "CREATE EVENT & GENERATE LINKS";
+      }
+    }
+
+    function getEventLinks(ev) {
+      const slug = encodeURIComponent(ev.slug || "");
+      const fanLink = `${FAN_ORIGIN}/?event=${slug}`;
+      const staffLink = `${STAFF_ORIGIN}/?event=${slug}`;
+      return { fanLink, staffLink };
+    }
+
+    function sendEventToWhatsApp(eventId) {
+      const ev = eventsData.find(e => e.id === eventId);
+      if (!ev) return;
+      const { fanLink, staffLink } = getEventLinks(ev);
+      const claim = ev.claim_instructions ? `\nPrize Claim: ${ev.claim_instructions}` : "";
+      const msg =
+        `🎉 ${ev.name} — Fanpick Live\n\n` +
+        `Fan Selfie Link:\n${fanLink}\n\n` +
+        `Staff DJ/MC Console:\n${staffLink}` +
+        claim +
+        `\n\nWinner rounds every 2 hours!`;
+
+      // optional direct number input on card with id waPhone-<eventId>
+      const phoneEl = document.getElementById(`waPhone-${ev.id}`);
+      const phone = phoneEl ? phoneEl.value.replace(/[^\d]/g, "") : "";
+
+      const url = phone
+        ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(url, "_blank");
+    }
+
+    function copyLink(link) {
+      navigator.clipboard?.writeText(link).then(() => showToast("Link copied")).catch(() => {});
+    }
+
+    function renderEvents() {
+      const wrap = document.getElementById("eventsList");
+      const empty = document.getElementById("eventsEmpty");
+      wrap.innerHTML = "";
+
+      if (eventsData.length === 0) {
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      eventsData.forEach(ev => {
+        const { fanLink, staffLink } = getEventLinks(ev);
+        const subs = submissionsData.filter(s => s.event_id === ev.id);
+        const pending = subs.filter(s => s.status === "pending").length;
+        const winners = subs.filter(s => s.status === "winner");
+        const claimed = winners.filter(s => s.claim_status === "claimed").length;
+        const skipped = subs.filter(s => s.status === "skipped").length;
+
+        // prize breakdown
+        const prizeCounts = {};
+        subs.forEach(s => {
+          const p = s.prize_awarded || s.zone || "Unknown";
+          prizeCounts[p] = (prizeCounts[p] || 0) + 1;
+        });
+        const prizeText = Object.entries(prizeCounts)
+          .map(([p, c]) => `${p}: ${c}`)
+          .join(" • ") || "No entries yet";
+
+        const card = document.createElement("div");
+        card.className = "bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-3";
+        card.innerHTML = `
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-base font-black text-white">${escapeHtml(ev.name || ev.slug)}</h3>
+                <span class="text-[10px] font-mono bg-slate-900 border border-slate-700 px-2 py-0.5 rounded-full text-blue-300">${escapeHtml(ev.slug)}</span>
+                <span class="text-[10px] uppercase px-2 py-0.5 rounded-full ${ev.status === "active" ? "bg-emerald-950 text-emerald-300 border border-emerald-500/40" : "bg-slate-900 text-slate-400 border border-slate-700"}">${escapeHtml(ev.status || "active")}</span>
+              </div>
+              <div class="text-xs text-slate-400 mt-1">${escapeHtml(ev.venue || "")}</div>
+              ${ev.claim_instructions ? `<div class="text-[11px] text-slate-400 mt-1">Claim: ${escapeHtml(ev.claim_instructions)}</div>` : ""}
+            </div>
+            <div class="flex gap-1.5 flex-wrap">
+              <button type="button" onclick="openEventModal('${ev.id}')" class="text-xs font-bold bg-slate-900 border border-slate-700 hover:bg-slate-800 px-3 py-1.5 rounded-lg">EDIT</button>
+              <button type="button" onclick="deleteEvent('${ev.id}')" class="text-xs font-bold bg-red-950/60 border border-red-500/40 hover:bg-red-900 text-red-300 px-3 py-1.5 rounded-lg">DELETE</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div class="bg-black border border-slate-800 rounded-xl p-3 space-y-1">
+              <div class="text-[10px] uppercase font-bold text-slate-400">Fan Selfie Link</div>
+              <div class="font-mono text-blue-300 break-all">${escapeHtml(fanLink)}</div>
+              <div class="flex gap-2 pt-1">
+                <button type="button" onclick="copyLink('${fanLink}')" class="bg-slate-900 border border-slate-700 px-2.5 py-1 rounded-lg font-bold text-[11px]">COPY</button>
+                <a href="${fanLink}" target="_blank" class="bg-blue-950 border border-blue-500/40 px-2.5 py-1 rounded-lg font-bold text-[11px] text-blue-300">OPEN</a>
+              </div>
+            </div>
+
+            <div class="bg-black border border-slate-800 rounded-xl p-3 space-y-1">
+              <div class="text-[10px] uppercase font-bold text-slate-400">Staff DJ/MC Link</div>
+              <div class="font-mono text-emerald-300 break-all">${escapeHtml(staffLink)}</div>
+              <div class="flex gap-2 pt-1">
+                <button type="button" onclick="copyLink('${staffLink}')" class="bg-slate-900 border border-slate-700 px-2.5 py-1 rounded-lg font-bold text-[11px]">COPY</button>
+                <a href="${staffLink}" target="_blank" class="bg-emerald-950 border border-emerald-500/40 px-2.5 py-1 rounded-lg font-bold text-[11px] text-emerald-300">OPEN</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 items-center bg-black border border-slate-800 rounded-xl p-3">
+            <input id="waPhone-${ev.id}" type="tel" placeholder="Staff WhatsApp number (e.g. 27821234567)" class="flex-1 min-w-[180px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs" />
+            <button type="button" onclick="sendEventToWhatsApp('${ev.id}')" class="bg-green-600 hover:bg-green-500 text-white font-extrabold px-4 py-2 rounded-lg text-xs">
+              SEND VIA WHATSAPP
+            </button>
+          </div>
+
+          <!-- Analytics -->
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+            <div class="bg-black border border-slate-800 rounded-xl p-2">
+              <div class="text-[10px] uppercase text-slate-400">Entries</div>
+              <div class="text-lg font-black text-white">${subs.length}</div>
+            </div>
+            <div class="bg-black border border-slate-800 rounded-xl p-2">
+              <div class="text-[10px] uppercase text-slate-400">In Pool</div>
+              <div class="text-lg font-black text-blue-300">${pending}</div>
+            </div>
+            <div class="bg-black border border-slate-800 rounded-xl p-2">
+              <div class="text-[10px] uppercase text-slate-400">Winners</div>
+              <div class="text-lg font-black text-emerald-400">${winners.length}</div>
+            </div>
+            <div class="bg-black border border-slate-800 rounded-xl p-2">
+              <div class="text-[10px] uppercase text-slate-400">Claimed</div>
+              <div class="text-lg font-black text-emerald-300">${claimed}</div>
+            </div>
+            <div class="bg-black border border-slate-800 rounded-xl p-2">
+              <div class="text-[10px] uppercase text-slate-400">Skipped</div>
+              <div class="text-lg font-black text-slate-400">${skipped}</div>
+            </div>
+          </div>
+
+          <div class="text-[11px] text-slate-400 bg-black border border-slate-800 rounded-xl px-3 py-2">
+            <strong class="text-slate-300">Prize interests:</strong> ${escapeHtml(prizeText)}
+          </div>
+        `;
+        wrap.appendChild(card);
+      });
+    }
+
+    async function deleteEvent(id) {
+      if (!confirm("Delete this event? Submissions remain but won't be linked.")) return;
+      try {
+        await sb.from("events").delete().eq("id", id);
+        await loadAll();
+        showToast("Event deleted");
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function openEventModal(id) {
+      const ev = eventsData.find(e => e.id === id);
+      if (!ev) return;
+      document.getElementById("editEventId").value = ev.id;
+      document.getElementById("editEventName").value = ev.name || "";
+      document.getElementById("editEventSlug").value = ev.slug || "";
+      document.getElementById("editEventVenue").value = ev.venue || "";
+      document.getElementById("editEventStatus").value = ev.status || "active";
+      document.getElementById("editEventClaim").value = ev.claim_instructions || "";
+      document.getElementById("eventModal").classList.remove("hidden");
+    }
+
+    function closeEventModal() {
+      document.getElementById("eventModal").classList.add("hidden");
+    }
+
+    async function saveEventModal() {
+      const id = document.getElementById("editEventId").value;
+      const name = document.getElementById("editEventName").value.trim();
+      const slug = slugify(document.getElementById("editEventSlug").value);
+      const venue = document.getElementById("editEventVenue").value.trim();
+      const status = document.getElementById("editEventStatus").value;
+      const claim = document.getElementById("editEventClaim").value.trim();
+
+      if (!name || !slug) return alert("Name and slug required");
+
+      try {
+        const { error } = await sb.from("events").update({
+          name,
+          slug,
+          venue,
+          status,
+          claim_instructions: claim || null
+        }).eq("id", id);
+        if (error) throw error;
+        closeEventModal();
+        await loadAll();
+        showToast("Event updated");
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function renderUsers() {
+      const q = (document.getElementById("userSearch").value || "").toLowerCase();
+      const evFilter = document.getElementById("userEventFilter").value;
+      const stFilter = document.getElementById("userStatusFilter").value;
+
+      const list = document.getElementById("usersList");
+      const empty = document.getElementById("usersEmpty");
+      list.innerHTML = "";
+
+      const filtered = submissionsData.filter(s => {
+        if (evFilter && s.event_id !== evFilter) return false;
+        if (stFilter && s.status !== stFilter) return false;
+        if (q && !(s.fan_name || "").toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      filtered.forEach(sub => {
+        const ev = eventsData.find(e => e.id === sub.event_id);
+        const evName = ev ? ev.name : (sub.event_id ? "Unknown event" : "Unlinked");
+        const prize = sub.prize_awarded || sub.zone || "—";
+        const status = sub.status || "pending";
+
+        const card = document.createElement("div");
+        card.className = "bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden";
+        card.innerHTML = `
+          <div class="flex gap-3 p-3">
+            <img src="${sub.selfie_url || ""}" alt="" class="w-20 h-20 rounded-xl object-cover border border-slate-700 shrink-0" />
+            <div class="flex-1 min-w-0 space-y-1">
+              <div class="text-sm font-black truncate">${escapeHtml(sub.fan_name || "Fan")}</div>
+              <div class="text-[11px] text-slate-400">Event: ${escapeHtml(evName)}</div>
+              <div class="text-[11px] text-blue-300">Prize: ${escapeHtml(prize)}</div>
+              <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${
+                  status === "winner" ? "bg-emerald-950 text-emerald-300 border border-emerald-500/40" :
+                  status === "skipped" ? "bg-slate-900 text-slate-400 border border-slate-700" :
+                  "bg-blue-950 text-blue-300 border border-blue-500/40"
+                }">${escapeHtml(status)}</span>
+                ${sub.pass_code ? `<span class="text-[10px] font-mono text-slate-300">#${escapeHtml(sub.pass_code)}</span>` : ""}
+              </div>
+              ${sub.picked_by_host ? `<div class="text-[10px] text-slate-400">Picked by ${escapeHtml(sub.picked_by_host)}</div>` : ""}
+            </div>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function renderWinners() {
+      const winners = submissionsData.filter(s => s.status === "winner");
+      const list = document.getElementById("winnersList");
+      const empty = document.getElementById("winnersEmpty");
+      list.innerHTML = "";
+
+      if (winners.length === 0) {
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      winners.forEach(sub => {
+        const ev = eventsData.find(e => e.id === sub.event_id);
+        const evName = ev ? ev.name : "Unknown event";
+        const prize = sub.prize_awarded || sub.zone || "VIP";
+        const claimed = sub.claim_status === "claimed";
+
+        const row = document.createElement("div");
+        row.className = "bg-slate-950 border border-emerald-500/40 rounded-2xl p-3 space-y-3";
+        row.innerHTML = `
+          <div class="flex gap-3">
+            <img src="${sub.selfie_url || ""}" alt="" class="w-16 h-16 rounded-xl object-cover border border-slate-700 shrink-0" />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <div class="text-sm font-black text-white truncate">${escapeHtml(sub.fan_name || "Winner")}</div>
+                <span class="text-[10px] uppercase px-2 py-0.5 rounded-full ${claimed ? "bg-emerald-500 text-black font-extrabold" : "bg-emerald-950 text-emerald-300 border border-emerald-500/40"}">${claimed ? "CLAIMED" : "PENDING CLAIM"}</span>
+              </div>
+              <div class="text-xs text-emerald-400 font-bold">${escapeHtml(prize)} • PASS #${escapeHtml(sub.pass_code || "FP-WIN")}</div>
+              <div class="text-[11px] text-slate-400">${escapeHtml(evName)} • Picked by ${escapeHtml(sub.picked_by_host || "DJ")}</div>
+              <div class="text-[11px] text-slate-300 pt-1">${escapeHtml(sub.claim_notes || (ev?.claim_instructions) || "Show this pass code at the prize desk to claim.")}</div>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <button type="button" onclick="openWinnerModal('${sub.id}')" class="bg-slate-900 border border-slate-700 hover:bg-slate-800 font-bold py-2 rounded-lg text-xs">EDIT PRIZE / DETAILS</button>
+            <button type="button" onclick="toggleClaimed('${sub.id}')" class="bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold py-2 rounded-lg text-xs">${claimed ? "MARK PENDING" : "MARK CLAIMED"}</button>
+            <button type="button" onclick="copyWinnerDetails('${sub.id}')" class="bg-slate-900 border border-slate-700 hover:bg-slate-800 font-bold py-2 rounded-lg text-xs">COPY DETAILS</button>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function openWinnerModal(id) {
+      const sub = submissionsData.find(s => s.id === id);
+      if (!sub) return;
+      document.getElementById("modalSubmissionId").value = sub.id;
+      document.getElementById("modalPrize").value = sub.prize_awarded || sub.zone || "";
+      document.getElementById("modalPassCode").value = sub.pass_code || "";
+      document.getElementById("modalClaimNotes").value = sub.claim_notes || "";
+      document.getElementById("modalClaimStatus").value = sub.claim_status || "pending_claim";
+      document.getElementById("winnerModal").classList.remove("hidden");
+    }
+
+    function closeWinnerModal() {
+      document.getElementById("winnerModal").classList.add("hidden");
+    }
+
+    async function saveWinnerModal() {
+      const id = document.getElementById("modalSubmissionId").value;
+      const prize = document.getElementById("modalPrize").value.trim();
+      const pass = document.getElementById("modalPassCode").value.trim();
+      const notes = document.getElementById("modalClaimNotes").value.trim();
+      const claimStatus = document.getElementById("modalClaimStatus").value;
+
+      try {
+        const { error } = await sb.from("submissions").update({
+          prize_awarded: prize,
+          pass_code: pass,
+          claim_notes: notes || null,
+          claim_status: claimStatus,
+          claimed_at: claimStatus === "claimed" ? new Date().toISOString() : null
+        }).eq("id", id);
+        if (error) throw error;
+        closeWinnerModal();
+        await loadAll();
+        showToast("Winner updated");
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function toggleClaimed(id) {
+      const sub = submissionsData.find(s => s.id === id);
+      if (!sub) return;
+      const next = sub.claim_status === "claimed" ? "pending_claim" : "claimed";
+      try {
+        await sb.from("submissions").update({
+          claim_status: next,
+          claimed_at: next === "claimed" ? new Date().toISOString() : null
+        }).eq("id", id);
+        await loadAll();
+        showToast(next === "claimed" ? "Marked as claimed" : "Marked as pending claim");
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function copyWinnerDetails(id) {
+      const sub = submissionsData.find(s => s.id === id);
+      if (!sub) return;
+      const ev = eventsData.find(e => e.id === sub.event_id);
+      const text =
+        `FANPICK WINNER\n` +
+        `Name: ${sub.fan_name}\n` +
+        `Event: ${ev?.name || ""}\n` +
+        `Prize: ${sub.prize_awarded || sub.zone || ""}\n` +
+        `Pass Code: ${sub.pass_code || ""}\n` +
+        `Claim Details: ${sub.claim_notes || ev?.claim_instructions || ""}`;
+      navigator.clipboard?.writeText(text).then(() => showToast("Winner details copied")).catch(() => {});
+    }
+
+    function renderStaff() {
+      const list = document.getElementById("staffList");
+      const empty = document.getElementById("staffEmpty");
+      list.innerHTML = "";
+
+      if (staffData.length === 0) {
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      staffData.forEach(st => {
+        const row = document.createElement("div");
+        row.className = "bg-slate-950 border border-slate-800 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2";
+        row.innerHTML = `
+          <div>
+            <div class="text-sm font-black text-white">${escapeHtml(st.dj_name || "Staff")}</div>
+            <div class="text-xs text-slate-400">${escapeHtml(st.email || "")}</div>
+            <div class="text-[10px] uppercase mt-1">
+              <span class="px-2 py-0.5 rounded-full ${st.role === "admin" ? "bg-blue-950 text-blue-300 border border-blue-500/40" : "bg-slate-900 text-slate-300 border border-slate-700"}">${escapeHtml(st.role || "staff")}</span>
+            </div>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    loadRuntimeConfig();
+  </script>
+</body>
+</html>
