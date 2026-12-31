@@ -29,7 +29,6 @@
 </head>
 <body class="min-h-screen bg-black text-white">
 
-  <!-- JS ERROR BANNER -->
   <div id="jsErrorBanner" class="hidden fixed top-0 inset-x-0 z-[100] bg-red-600 text-white text-xs font-bold p-2 text-center"></div>
 
   <!-- AUTH GATE -->
@@ -42,11 +41,11 @@
       </div>
 
       <div id="authTabs" class="grid grid-cols-2 gap-2 bg-slate-900 p-1 rounded-xl">
-        <button id="tabLoginBtn" type="button" onclick="showAuthView('login')" class="bg-blue-600 text-white font-extrabold py-2 rounded-lg text-xs uppercase tracking-wider">LOGIN</button>
-        <button id="tabSignupBtn" type="button" onclick="showAuthView('signup')" class="text-slate-400 font-extrabold py-2 rounded-lg text-xs uppercase tracking-wider">CREATE ADMIN</button>
+        <button id="tabLoginBtn" type="button" class="bg-blue-600 text-white font-extrabold py-2 rounded-lg text-xs uppercase tracking-wider">LOGIN</button>
+        <button id="tabSignupBtn" type="button" class="text-slate-400 font-extrabold py-2 rounded-lg text-xs uppercase tracking-wider">CREATE ADMIN</button>
       </div>
 
-      <form id="loginForm" onsubmit="handleLoginSubmit(event)" class="space-y-3">
+      <form id="loginForm" class="space-y-3">
         <div>
           <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Admin Email</label>
           <input id="loginEmail" type="email" required placeholder="admin@example.com"
@@ -60,7 +59,7 @@
         <button id="loginBtn" type="submit" class="w-full bg-blue-600 hover:bg-blue-500 font-extrabold py-3.5 rounded-xl text-sm">LOGIN</button>
       </form>
 
-      <form id="signupForm" onsubmit="handleSignupSubmit(event)" class="hidden space-y-3">
+      <form id="signupForm" class="hidden space-y-3">
         <div>
           <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Admin Email</label>
           <input id="signupEmail" type="email" required placeholder="admin@example.com"
@@ -93,16 +92,16 @@
         <div class="text-xs text-slate-400 mt-0.5">Signed in as <strong id="adminEmailLabel" class="text-white"></strong></div>
       </div>
       <div class="flex items-center gap-2">
-        <button type="button" onclick="refreshDashboard()" class="text-xs font-bold bg-slate-900 border border-slate-700 px-3 py-2 rounded-xl">REFRESH</button>
-        <button type="button" onclick="handleLogout()" class="text-xs font-bold bg-slate-900 border border-slate-700 px-3 py-2 rounded-xl text-slate-300">LOGOUT</button>
+        <button id="refreshBtn" type="button" class="text-xs font-bold bg-slate-900 border border-slate-700 px-3 py-2 rounded-xl">REFRESH</button>
+        <button id="logoutBtn" type="button" class="text-xs font-bold bg-slate-900 border border-slate-700 px-3 py-2 rounded-xl text-slate-300">LOGOUT</button>
       </div>
     </header>
 
     <nav class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-      <button id="navEvents" type="button" onclick="showTab('events')" class="bg-blue-600 text-white font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider">EVENTS & LINKS</button>
-      <button id="navUsers" type="button" onclick="showTab('users')" class="bg-slate-900 border border-slate-800 text-slate-300 font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider">USERS (<span id="usersCount">0</span>)</button>
-      <button id="navWinners" type="button" onclick="showTab('winners')" class="bg-slate-900 border border-slate-800 text-slate-300 font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider">WINNERS (<span id="winnersCount">0</span>)</button>
-      <button id="navStaff" type="button" onclick="showTab('staff')" class="bg-slate-900 border border-slate-800 text-slate-300 font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider">STAFF (<span id="staffCount">0</span>)</button>
+      <button id="navEvents" type="button" class="bg-blue-600 text-white font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider">EVENTS & LINKS</button>
+      <button id="navUsers" type="button" class="bg-slate-900 border border-slate-800 text-slate-300 font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider">USERS (<span id="usersCount">0</span>)</button>
+      <button id="navWinners" type="button" class="bg-slate-900 border border-slate-800 text-slate-300 font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider">WINNERS (<span id="winnersCount">0</span>)</button>
+      <button id="navStaff" type="button" class="bg-slate-900 border border-slate-800 text-slate-300 font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider">STAFF (<span id="staffCount">0</span>)</button>
     </nav>
 
     <!-- EVENTS TAB -->
@@ -149,7 +148,8 @@
             class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm"></textarea>
         </div>
 
-        <button id="createEventBtn" type="button" onclick="handleCreateEvent()"
+        <!-- NO inline onclick — attached via addEventListener below -->
+        <button id="createEventBtn" type="button"
           class="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-6 py-3 rounded-xl text-sm">
           CREATE EVENT & GENERATE LINKS
         </button>
@@ -377,7 +377,6 @@
       });
     }
 
-    // RENAMED FROM createEvent TO AVOID document.createEvent COLLISION
     async function handleCreateEvent() {
       const btn = document.getElementById("createEventBtn");
       const msgEl = document.getElementById("createEventMsg");
@@ -480,25 +479,39 @@
               '<div class="text-lg font-black text-white">' + escapeHtml(ev.name) + '</div>' +
               '<div class="text-xs text-slate-300 font-mono">slug: ' + escapeHtml(ev.slug) + '</div>' +
             '</div>' +
-            '<button type="button" onclick="lastCreatedEvent=null; document.getElementById(\'createdResult\').classList.add(\'hidden\');" class="text-xs text-slate-400 underline">Hide</button>' +
+            '<button type="button" data-hide-result="1" class="text-xs text-slate-400 underline">Hide</button>' +
           '</div>' +
           '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
             '<div class="bg-black border border-slate-800 rounded-xl p-3 text-xs">' +
               '<div class="text-slate-400 uppercase text-[10px] font-bold">Fan Link</div>' +
               '<div class="font-mono text-blue-300 break-all">' + escapeHtml(links.fanLink) + '</div>' +
-              '<button type="button" onclick="copyLink(\'' + links.fanLink + '\')" class="mt-1 bg-slate-900 border border-slate-700 px-3 py-1 rounded-lg font-bold">COPY FAN LINK</button>' +
+              '<button type="button" data-copy="' + escapeHtml(links.fanLink) + '" class="mt-1 bg-slate-900 border border-slate-700 px-3 py-1 rounded-lg font-bold">COPY FAN LINK</button>' +
             '</div>' +
             '<div class="bg-black border border-slate-800 rounded-xl p-3 text-xs">' +
               '<div class="text-slate-400 uppercase text-[10px] font-bold">Staff Link</div>' +
               '<div class="font-mono text-emerald-300 break-all">' + escapeHtml(links.staffLink) + '</div>' +
-              '<button type="button" onclick="copyLink(\'' + links.staffLink + '\')" class="mt-1 bg-slate-900 border border-slate-700 px-3 py-1 rounded-lg font-bold">COPY STAFF LINK</button>' +
+              '<button type="button" data-copy="' + escapeHtml(links.staffLink) + '" class="mt-1 bg-slate-900 border border-slate-700 px-3 py-1 rounded-lg font-bold">COPY STAFF LINK</button>' +
             '</div>' +
           '</div>' +
           '<div class="flex flex-wrap gap-2 items-center bg-black border border-slate-800 rounded-xl p-3">' +
             '<input id="waPhone-created" type="tel" value="' + escapeHtml(waValue) + '" placeholder="Staff WhatsApp number (e.g. 0605718867)" class="flex-1 min-w-[180px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs" />' +
-            '<button type="button" onclick="sendCreatedToWhatsApp()" class="bg-green-600 hover:bg-green-500 text-white font-extrabold px-4 py-2 rounded-lg text-xs">SEND VIA WHATSAPP</button>' +
+            '<button type="button" id="sendWaCreatedBtn" class="bg-green-600 hover:bg-green-500 text-white font-extrabold px-4 py-2 rounded-lg text-xs">SEND VIA WHATSAPP</button>' +
           '</div>' +
         '</div>';
+
+      const hideBtn = box.querySelector('[data-hide-result="1"]');
+      if (hideBtn) hideBtn.addEventListener("click", () => {
+        lastCreatedEvent = null;
+        box.classList.add("hidden");
+        box.innerHTML = "";
+      });
+
+      box.querySelectorAll("[data-copy]").forEach(btn => {
+        btn.addEventListener("click", () => copyLink(btn.getAttribute("data-copy")));
+      });
+
+      const waBtn = document.getElementById("sendWaCreatedBtn");
+      if (waBtn) waBtn.addEventListener("click", sendCreatedToWhatsApp);
     }
 
     function sendCreatedToWhatsApp() {
@@ -549,19 +562,39 @@
             '<div class="bg-black border border-slate-800 rounded-xl p-3">' +
               '<div class="text-slate-400 uppercase text-[10px] font-bold">Fan Link</div>' +
               '<div class="font-mono text-blue-300 break-all">' + escapeHtml(links.fanLink) + '</div>' +
-              '<button type="button" onclick="copyLink(\'' + links.fanLink + '\')" class="mt-1 bg-slate-900 border border-slate-700 px-2.5 py-1 rounded-lg font-bold text-[11px]">COPY</button>' +
+              '<button type="button" data-copy="' + escapeHtml(links.fanLink) + '" class="mt-1 bg-slate-900 border border-slate-700 px-2.5 py-1 rounded-lg font-bold text-[11px]">COPY</button>' +
             '</div>' +
             '<div class="bg-black border border-slate-800 rounded-xl p-3">' +
               '<div class="text-slate-400 uppercase text-[10px] font-bold">Staff Link</div>' +
               '<div class="font-mono text-emerald-300 break-all">' + escapeHtml(links.staffLink) + '</div>' +
-              '<button type="button" onclick="copyLink(\'' + links.staffLink + '\')" class="mt-1 bg-slate-900 border border-slate-700 px-2.5 py-1 rounded-lg font-bold text-[11px]">COPY</button>' +
+              '<button type="button" data-copy="' + escapeHtml(links.staffLink) + '" class="mt-1 bg-slate-900 border border-slate-700 px-2.5 py-1 rounded-lg font-bold text-[11px]">COPY</button>' +
             '</div>' +
           '</div>';
         wrap.appendChild(card);
       });
+
+      wrap.querySelectorAll("[data-copy]").forEach(btn => {
+        btn.addEventListener("click", () => copyLink(btn.getAttribute("data-copy")));
+      });
     }
 
-    loadRuntimeConfig();
+    // Attach ALL handlers safely after DOM is ready (no inline onclick)
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("tabLoginBtn").addEventListener("click", () => showAuthView("login"));
+      document.getElementById("tabSignupBtn").addEventListener("click", () => showAuthView("signup"));
+      document.getElementById("loginForm").addEventListener("submit", handleLoginSubmit);
+      document.getElementById("signupForm").addEventListener("submit", handleSignupSubmit);
+      document.getElementById("refreshBtn").addEventListener("click", refreshDashboard);
+      document.getElementById("logoutBtn").addEventListener("click", handleLogout);
+      document.getElementById("createEventBtn").addEventListener("click", handleCreateEvent);
+
+      document.getElementById("navEvents").addEventListener("click", () => showTab("events"));
+      document.getElementById("navUsers").addEventListener("click", () => showTab("users"));
+      document.getElementById("navWinners").addEventListener("click", () => showTab("winners"));
+      document.getElementById("navStaff").addEventListener("click", () => showTab("staff"));
+
+      loadRuntimeConfig();
+    });
   </script>
 </body>
 </html>
