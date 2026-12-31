@@ -308,6 +308,10 @@
     let camEnabled = true;
     let micEnabled = true;
 
+    // Winner verification fields sent to /api/livekit
+    let currentSubmissionId = null;
+    let currentPassCode = null;
+
     function formatHHMM(date) {
       const h = String(date.getHours()).padStart(2, "0");
       const m = String(date.getMinutes()).padStart(2, "0");
@@ -554,6 +558,10 @@
           .single();
         if (insErr) throw insErr;
 
+        // Store submission ID + pass code for server-side winner verification
+        currentSubmissionId = row.id;
+        currentPassCode = row.pass_code || null;
+
         mediaStream?.getTracks().forEach(t => t.stop());
         mediaStream = null;
         await closeCamera();
@@ -569,7 +577,11 @@
               filter: `id=eq.${row.id}`
             },
             payload => {
-              if (payload.new.status === "winner") showWinner(payload.new);
+              if (payload.new.status === "winner") {
+                currentSubmissionId = payload.new.id || currentSubmissionId;
+                currentPassCode = payload.new.pass_code || currentPassCode;
+                showWinner(payload.new);
+              }
             }
           )
           .subscribe();
@@ -590,6 +602,9 @@
     }
 
     function showWinner(sub) {
+      currentSubmissionId = sub.id || currentSubmissionId;
+      currentPassCode = sub.pass_code || currentPassCode;
+
       document.getElementById("stepWaiting").classList.add("hidden");
       document.getElementById("stepWinner").classList.remove("hidden");
       document.getElementById("winnerImg").src = sub.selfie_url || "";
@@ -603,10 +618,17 @@
       const btn = document.getElementById("liveStageBtn");
       btn.disabled = true;
       btn.textContent = "ENTERING GREEN ROOM...";
+
       try {
+        if (!currentSubmissionId) {
+          throw new Error("Winner verification missing. Please keep the winner screen open and try again.");
+        }
+
+        // Do NOT send role from browser — server forces 'winner' and verifies in Supabase
         const payload = {
           room: eventSlug,
-          role: "winner",
+          submission_id: currentSubmissionId,
+          pass_code: currentPassCode || "",
           name: document.getElementById("fanName")?.value?.trim() || "Winner"
         };
 
