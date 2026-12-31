@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>fanpick — Live Fan Selfie, VIP Pass & Green Room</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
@@ -11,10 +11,11 @@
 
   <style>
     :root { color-scheme: dark; }
-    body {
+    html, body {
       background: #000000;
       color: #ffffff;
       font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior: none;
     }
 
     /* 4 Thick Concentric Pulse Wave Lines */
@@ -107,43 +108,74 @@
         </button>
       </div>
     </div>
+  </main>
 
-    <!-- Camera & Submission Form -->
-    <div id="cameraBox" class="hidden w-full space-y-3 pb-4">
-      <!-- Camera width & length equal to dropdown width (w-full aspect-square) -->
-      <div class="relative w-full aspect-square rounded-2xl overflow-hidden border-2 border-blue-500/60 bg-black">
-        <video id="videoPreview" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1]"></video>
-        <img id="capturedPreview" alt="Captured selfie preview" class="hidden w-full h-full object-cover" />
-        <canvas id="canvasCapture" class="hidden"></canvas>
+  <!-- FULL-SCREEN CAMERA OVERLAY -->
+  <div
+    id="cameraBox"
+    class="hidden fixed inset-0 z-50 bg-black flex flex-col justify-between w-screen h-[100dvh]"
+  >
+    <!-- Full-Screen Live Video / Captured Photo -->
+    <div class="relative flex-1 w-full overflow-hidden bg-black">
+      <video
+        id="videoPreview"
+        autoplay
+        playsinline
+        muted
+        class="w-full h-full object-cover scale-x-[-1]"
+      ></video>
+      <img
+        id="capturedPreview"
+        alt="Captured selfie preview"
+        class="hidden absolute inset-0 w-full h-full object-cover"
+      />
+      <canvas id="canvasCapture" class="hidden"></canvas>
+
+      <!-- Top Overlay Bar -->
+      <div class="absolute top-0 inset-x-0 p-4 pt-5 flex items-center justify-between bg-gradient-to-b from-black/80 via-black/40 to-transparent z-10">
+        <button
+          type="button"
+          onclick="closeCamera()"
+          class="w-10 h-10 rounded-full bg-black/60 border border-white/20 text-white font-bold flex items-center justify-center active:scale-95"
+          aria-label="Close camera"
+        >
+          ✕
+        </button>
+
+        <span
+          id="cameraModeBadge"
+          class="text-[11px] uppercase tracking-widest bg-black/60 border border-blue-500/40 text-blue-300 px-3 py-1 rounded-full"
+        >
+          SELFIE CAM
+        </span>
+
+        <span class="w-10"></span>
       </div>
+    </div>
 
-      <!-- Snap button (shown while live camera is active) -->
+    <!-- Bottom Camera Controls: Before Snap -->
+    <div
+      id="snapControls"
+      class="w-full px-6 pt-4 pb-8 bg-gradient-to-t from-black via-black/80 to-transparent flex flex-col items-center justify-center"
+    >
       <button
         id="snapBtn"
+        type="button"
         onclick="takeSnap()"
-        class="w-full bg-blue-600 hover:bg-blue-500 active:scale-[0.99] font-extrabold py-3.5 rounded-xl tracking-wide transition"
+        class="w-20 h-20 rounded-full bg-white border-4 border-blue-500 active:scale-95 shadow-xl flex items-center justify-center transition"
+        aria-label="Snap photo"
       >
-        SNAP PHOTO
+        <span class="w-14 h-14 rounded-full bg-blue-600 flex items-center justify-center text-[11px] font-black tracking-wider text-white">
+          SNAP
+        </span>
       </button>
+    </div>
 
-      <!-- Retake + Send buttons (shown after photo is snapped) -->
-      <div id="snapActions" class="hidden grid grid-cols-2 gap-2">
-        <button
-          id="retakeBtn"
-          onclick="retakePhoto()"
-          class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold py-3.5 rounded-xl tracking-wide transition text-sm"
-        >
-          RETAKE
-        </button>
-        <button
-          id="submitBtn"
-          onclick="sendSelfie()"
-          class="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-black font-extrabold py-3.5 rounded-xl tracking-wide transition text-sm"
-        >
-          SEND SELFIE
-        </button>
-      </div>
-
+    <!-- Bottom Camera Controls: After Snap (Name + Prize + Retake/Send) -->
+    <div
+      id="snapActions"
+      class="hidden w-full max-w-md mx-auto px-4 pt-3 pb-6 bg-black/95 backdrop-blur border-t border-slate-800 space-y-3 rounded-t-2xl"
+    >
       <input
         id="fanName"
         type="text"
@@ -168,8 +200,27 @@
           <option value="12 Pack Cider">12 Pack Cider</option>
         </select>
       </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button
+          id="retakeBtn"
+          type="button"
+          onclick="retakePhoto()"
+          class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold py-3.5 rounded-xl tracking-wide transition text-sm"
+        >
+          RETAKE
+        </button>
+        <button
+          id="submitBtn"
+          type="button"
+          onclick="sendSelfie()"
+          class="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-black font-extrabold py-3.5 rounded-xl tracking-wide transition text-sm"
+        >
+          SEND SELFIE
+        </button>
+      </div>
     </div>
-  </main>
+  </div>
 
   <!-- STEP 2: WAITING -->
   <section id="stepWaiting" class="hidden w-full my-auto text-center space-y-4">
@@ -374,21 +425,38 @@
         const video = document.getElementById("videoPreview");
         video.srcObject = mediaStream;
         video.classList.remove("hidden");
-        document.getElementById("capturedPreview").classList.add("hidden");
-        document.getElementById("snapBtn").classList.remove("hidden");
+
+        const preview = document.getElementById("capturedPreview");
+        preview.classList.add("hidden");
+        preview.src = "";
+        capturedBlob = null;
+
+        document.getElementById("snapControls").classList.remove("hidden");
         document.getElementById("snapActions").classList.add("hidden");
-        document.getElementById("pulseContainer").classList.add("hidden");
+        document.getElementById("cameraModeBadge").textContent = "SELFIE CAM";
+
         document.getElementById("cameraBox").classList.remove("hidden");
+        document.body.style.overflow = "hidden";
       } catch (err) {
         alert("Camera access required: " + err.message);
+      }
+    }
+
+    async function closeCamera() {
+      document.getElementById("cameraBox").classList.add("hidden");
+      document.body.style.overflow = "";
+      capturedBlob = null;
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
       }
     }
 
     function takeSnap() {
       const video = document.getElementById("videoPreview");
       const canvas = document.getElementById("canvasCapture");
-      canvas.width = video.videoWidth || 720;
-      canvas.height = video.videoHeight || 720;
+      canvas.width = video.videoWidth || 1080;
+      canvas.height = video.videoHeight || 1920;
       const ctx = canvas.getContext("2d");
       ctx.save();
       ctx.translate(canvas.width, 0);
@@ -396,18 +464,18 @@
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       ctx.restore();
 
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
       const preview = document.getElementById("capturedPreview");
       preview.src = dataUrl;
       preview.classList.remove("hidden");
-      video.classList.add("hidden");
 
       canvas.toBlob(blob => {
         capturedBlob = blob;
-      }, "image/jpeg", 0.85);
+      }, "image/jpeg", 0.88);
 
-      document.getElementById("snapBtn").classList.add("hidden");
+      document.getElementById("snapControls").classList.add("hidden");
       document.getElementById("snapActions").classList.remove("hidden");
+      document.getElementById("cameraModeBadge").textContent = "REVIEW PHOTO";
     }
 
     async function retakePhoto() {
@@ -416,17 +484,15 @@
       preview.classList.add("hidden");
       preview.src = "";
 
-      const video = document.getElementById("videoPreview");
-      video.classList.remove("hidden");
-
-      // Ensure camera stream is active
       const track = mediaStream?.getVideoTracks?.()[0];
       if (!track || track.readyState !== "live") {
         await startCamera();
+        return;
       }
 
       document.getElementById("snapActions").classList.add("hidden");
-      document.getElementById("snapBtn").classList.remove("hidden");
+      document.getElementById("snapControls").classList.remove("hidden");
+      document.getElementById("cameraModeBadge").textContent = "SELFIE CAM";
     }
 
     async function sendSelfie() {
@@ -434,10 +500,10 @@
       const desiredPrize = document.getElementById("desiredPrize").value;
       const btn = document.getElementById("submitBtn");
 
-      // Validate full name (first + last name, no handle)
+      // Validate full name only (no @ handles, at least first + last name)
       const nameParts = name.split(/\s+/).filter(Boolean);
-      if (nameParts.length < 2) {
-        alert("Please enter your full name (first and last name).");
+      if (name.includes("@") || nameParts.length < 2) {
+        alert("Please enter your full name only (first and last name, no @ handle).");
         document.getElementById("fanName").focus();
         return;
       }
@@ -459,6 +525,8 @@
       if (!sb || !FANPICK_CONFIG.SUPABASE_URL) {
         const localUrl = URL.createObjectURL(capturedBlob);
         mediaStream?.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+        await closeCamera();
         showWaitingScreen(localUrl, desiredPrize, name);
         return;
       }
@@ -487,6 +555,8 @@
         if (insErr) throw insErr;
 
         mediaStream?.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+        await closeCamera();
         showWaitingScreen(pub.publicUrl, desiredPrize, name);
 
         sb.channel(`sub-${row.id}`)
