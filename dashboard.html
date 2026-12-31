@@ -155,15 +155,16 @@
       <!-- Create Event -->
       <div class="bg-slate-950 border border-blue-500/40 rounded-2xl p-4 space-y-3">
         <h2 class="text-sm font-extrabold text-blue-300 uppercase tracking-wider">Create Event & Individual Link</h2>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Event Name</label>
+            <label class="block text-[11px] text-slate-400 mb-1">Event Name *</label>
             <input id="newEventName" type="text" placeholder="e.g. NYE 2026 Main Stage"
               class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
           </div>
           <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Event Slug (link name)</label>
-            <input id="newEventSlug" type="text" placeholder="e.g. nye-2026 (auto if blank)"
+            <label class="block text-[11px] text-slate-400 mb-1">Event Slug (auto if blank)</label>
+            <input id="newEventSlug" type="text" placeholder="e.g. nye-2026"
               class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono" />
           </div>
           <div>
@@ -172,7 +173,7 @@
               class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
           </div>
           <div>
-            <label class="block text-[11px] text-slate-400 mb-1">Staff WhatsApp Number (optional, for direct send)</label>
+            <label class="block text-[11px] text-slate-400 mb-1">Staff WhatsApp Number (optional)</label>
             <input id="newEventWa" type="tel" placeholder="e.g. 27821234567"
               class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm" />
           </div>
@@ -198,7 +199,12 @@
           class="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold px-6 py-3 rounded-xl text-sm">
           CREATE EVENT & GENERATE LINKS
         </button>
+
+        <p id="createEventMsg" class="hidden text-xs font-semibold"></p>
       </div>
+
+      <!-- Newly Created Result -->
+      <div id="createdResult" class="hidden"></div>
 
       <!-- Event List -->
       <div id="eventsList" class="space-y-4"></div>
@@ -233,7 +239,7 @@
     <!-- TAB: WINNERS & PRIZES -->
     <section id="tabWinners" class="hidden space-y-3 pb-8">
       <div class="bg-slate-950 border border-emerald-500/40 rounded-2xl p-3 text-xs text-slate-300">
-        Winners picked by staff on <strong>staff.diceapp.co.za</strong> appear here automatically. Edit prize details / claim status so the fan sees exact redemption info.
+        Winners picked by staff on <strong>staff.diceapp.co.za</strong> appear here automatically.
       </div>
       <div id="winnersList" class="space-y-3"></div>
       <div id="winnersEmpty" class="hidden text-center text-slate-500 text-sm py-12 border border-dashed border-slate-800 rounded-2xl">
@@ -273,7 +279,7 @@
       </div>
 
       <div>
-        <label class="block text-[11px] text-slate-400 mb-1">Prize Details / Claim Instructions (shown to fan)</label>
+        <label class="block text-[11px] text-slate-400 mb-1">Prize Details / Claim Instructions</label>
         <textarea id="modalClaimNotes" rows="3" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm"></textarea>
       </div>
 
@@ -347,6 +353,7 @@
     let submissionsData = [];
     let staffData = [];
     let activeTab = "events";
+    let lastCreatedEvent = null;
 
     const FAN_ORIGIN = "https://fanpick.diceapp.co.za";
     const STAFF_ORIGIN = "https://staff.diceapp.co.za";
@@ -408,11 +415,19 @@
         .replace(/'/g, "&#039;");
     }
 
-    function formatDateShort(iso) {
-      if (!iso) return "";
-      const d = new Date(iso);
-      if (isNaN(d)) return "";
-      return d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    function getEventLinks(ev) {
+      const slug = encodeURIComponent(ev.slug || "");
+      return {
+        fanLink: `${FAN_ORIGIN}/?event=${slug}`,
+        staffLink: `${STAFF_ORIGIN}/?event=${slug}`
+      };
+    }
+
+    function submissionsForEvent(ev) {
+      return submissionsData.filter(s =>
+        (ev.id && s.event_id === ev.id) ||
+        (ev.slug && s.event_slug === ev.slug)
+      );
     }
 
     async function loadRuntimeConfig() {
@@ -440,7 +455,6 @@
       adminUser = user;
 
       try {
-        // Check existing profile
         const { data: profile } = await sb
           .from("staff_profiles")
           .select("id, role, dj_name, email")
@@ -452,14 +466,12 @@
           return;
         }
 
-        // Check how many admins exist
         const { count } = await sb
           .from("staff_profiles")
           .select("id", { count: "exact", head: true })
           .eq("role", "admin");
 
         if (!count || count === 0) {
-          // First account becomes admin
           const prefix = (user.email || "admin").split("@")[0];
           await sb.from("staff_profiles").upsert({
             id: user.id,
@@ -472,7 +484,6 @@
           return;
         }
 
-        // Not admin
         await sb.auth.signOut();
         showAuthView("login");
         showAuthMessage("This account is staff, not admin. Open staff.diceapp.co.za instead.");
@@ -603,6 +614,7 @@
       await Promise.all([loadEvents(), loadSubmissions(), loadStaff()]);
       populateEventFilters();
       renderEvents();
+      if (lastCreatedEvent) renderCreatedResult(lastCreatedEvent);
       renderUsers();
       renderWinners();
       renderStaff();
@@ -611,14 +623,16 @@
 
     async function loadEvents() {
       const { data, error } = await sb.from("events").select("*").order("created_at", { ascending: false });
-      if (!error) eventsData = data || [];
+      if (error) {
+        console.warn("loadEvents error:", error.message);
+        return;
+      }
+      eventsData = data || [];
     }
 
     async function loadSubmissions() {
       const { data, error } = await sb.from("submissions").select("*").order("created_at", { ascending: false });
       if (!error) submissionsData = data || [];
-      // fallback order by id if created_at missing values
-      submissionsData.sort((a, b) => String(b.id).localeCompare(String(a.id)));
     }
 
     async function loadStaff() {
@@ -633,15 +647,15 @@
       window.__dashChannel = sb.channel("dashboard-sync")
         .on("postgres_changes", { event: "*", schema: "public", table: "submissions" }, () => {
           clearTimeout(realtimeTimer);
-          realtimeTimer = setTimeout(loadAll, 400);
+          realtimeTimer = setTimeout(loadAll, 500);
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "events" }, () => {
           clearTimeout(realtimeTimer);
-          realtimeTimer = setTimeout(loadAll, 400);
+          realtimeTimer = setTimeout(loadAll, 500);
         })
         .on("postgres_changes", { event: "*", schema: "public", table: "staff_profiles" }, () => {
           clearTimeout(realtimeTimer);
-          realtimeTimer = setTimeout(loadAll, 400);
+          realtimeTimer = setTimeout(loadAll, 500);
         })
         .subscribe();
 
@@ -682,6 +696,13 @@
       sel.value = current || "";
     }
 
+    function setCreateMsg(msg, isError) {
+      const el = document.getElementById("createEventMsg");
+      el.textContent = msg;
+      el.className = `text-xs font-semibold ${isError ? "text-red-400" : "text-emerald-400"}`;
+      el.classList.remove("hidden");
+    }
+
     async function createEvent() {
       const name = document.getElementById("newEventName").value.trim();
       let slug = document.getElementById("newEventSlug").value.trim().toLowerCase();
@@ -692,25 +713,48 @@
       const claim = document.getElementById("newEventClaim").value.trim();
       const btn = document.getElementById("createEventBtn");
 
-      if (!name) return alert("Enter event name");
+      if (!name) {
+        setCreateMsg("Please enter an event name.", true);
+        document.getElementById("newEventName").focus();
+        return;
+      }
+
       if (!slug) slug = slugify(name);
-      if (!slug) return alert("Enter event slug");
+      if (!slug) slug = "event-" + Date.now().toString(36);
+
+      // Auto make unique slug if already exists
+      let uniqueSlug = slug;
+      let counter = 2;
+      while (eventsData.some(e => (e.slug || "").toLowerCase() === uniqueSlug.toLowerCase())) {
+        uniqueSlug = `${slug}-${counter}`;
+        counter++;
+      }
+      slug = uniqueSlug;
 
       btn.disabled = true;
-      btn.textContent = "CREATING...";
+      btn.textContent = "CREATING EVENT...";
+      setCreateMsg("", false);
+
+      const insertPayload = {
+        slug,
+        name,
+        venue: venue || null,
+        status: "active",
+        claim_instructions: claim || null,
+        start_time: startVal ? new Date(startVal).toISOString() : null,
+        end_time: endVal ? new Date(endVal).toISOString() : null
+      };
 
       try {
-        const { data, error } = await sb.from("events").insert({
-          slug,
-          name,
-          venue,
-          status: "active",
-          claim_instructions: claim || null,
-          start_time: startVal ? new Date(startVal).toISOString() : null,
-          end_time: endVal ? new Date(endVal).toISOString() : null
-        }).select().single();
+        const { data, error } = await sb
+          .from("events")
+          .insert(insertPayload)
+          .select()
+          .single();
 
         if (error) throw error;
+
+        lastCreatedEvent = data;
 
         // Clear form
         document.getElementById("newEventName").value = "";
@@ -722,20 +766,88 @@
         document.getElementById("newEventClaim").value = "";
 
         await loadAll();
-        showToast("Event created: " + slug);
+        renderCreatedResult(data);
+        setCreateMsg(`Event created successfully: ${data.name}`, false);
+        showToast("Event created & links generated");
       } catch (err) {
-        alert("Could not create event: " + err.message);
+        console.error(err);
+        setCreateMsg("Could not create event: " + err.message, true);
+        alert(
+          "Could not create event:\n" + err.message +
+          "\n\nMake sure you ran the SQL in Supabase (events columns + RLS policies)."
+        );
       } finally {
         btn.disabled = false;
         btn.textContent = "CREATE EVENT & GENERATE LINKS";
       }
     }
 
-    function getEventLinks(ev) {
-      const slug = encodeURIComponent(ev.slug || "");
-      const fanLink = `${FAN_ORIGIN}/?event=${slug}`;
-      const staffLink = `${STAFF_ORIGIN}/?event=${slug}`;
-      return { fanLink, staffLink };
+    function renderCreatedResult(ev) {
+      const box = document.getElementById("createdResult");
+      if (!ev) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
+
+      const { fanLink, staffLink } = getEventLinks(ev);
+      const claim = ev.claim_instructions ? `\nPrize Claim: ${ev.claim_instructions}` : "";
+      const waMsg =
+        `🎉 ${ev.name} — Fanpick Live\n\nFan Selfie Link:\n${fanLink}\n\nStaff DJ/MC Console:\n${staffLink}${claim}\n\nWinner rounds every 2 hours!`;
+
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <div class="bg-emerald-950/30 border border-emerald-500/50 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <div class="text-xs font-extrabold text-emerald-400 uppercase tracking-wider">✓ New Event Created</div>
+              <div class="text-lg font-black text-white">${escapeHtml(ev.name)}</div>
+              <div class="text-xs text-slate-300 font-mono">slug: ${escapeHtml(ev.slug)}</div>
+            </div>
+            <button type="button" onclick="lastCreatedEvent=null; document.getElementById('createdResult').classList.add('hidden');"
+              class="text-xs text-slate-400 underline">Hide</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="bg-black border border-slate-800 rounded-xl p-3 space-y-1">
+              <div class="text-[10px] uppercase font-bold text-slate-400">Fan Link</div>
+              <div class="font-mono text-blue-300 break-all text-xs">${escapeHtml(fanLink)}</div>
+              <button type="button" onclick="copyLink('${fanLink}')" class="mt-1 bg-slate-900 border border-slate-700 px-3 py-1 rounded-lg font-bold text-xs">COPY FAN LINK</button>
+            </div>
+
+            <div class="bg-black border border-slate-800 rounded-xl p-3 space-y-1">
+              <div class="text-[10px] uppercase font-bold text-slate-400">Staff Link</div>
+              <div class="font-mono text-emerald-300 break-all text-xs">${escapeHtml(staffLink)}</div>
+              <button type="button" onclick="copyLink('${staffLink}')" class="mt-1 bg-slate-900 border border-slate-700 px-3 py-1 rounded-lg font-bold text-xs">COPY STAFF LINK</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 items-center bg-black border border-slate-800 rounded-xl p-3">
+            <input id="waPhone-created" type="tel" value="${escapeHtml(document.getElementById('newEventWa')?.value || '')}"
+              placeholder="Staff WhatsApp number (e.g. 27821234567)"
+              class="flex-1 min-w-[180px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs" />
+            <button type="button" onclick="sendCreatedToWhatsApp('${escapeHtml(fanLink)}','${escapeHtml(staffLink)}','${escapeHtml(ev.name)}','${escapeHtml(ev.claim_instructions || '')}')"
+              class="bg-green-600 hover:bg-green-500 text-white font-extrabold px-4 py-2 rounded-lg text-xs">
+              SEND VIA WHATSAPP
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function sendCreatedToWhatsApp(fanLink, staffLink, evName, claim) {
+      const phoneEl = document.getElementById("waPhone-created");
+      const phone = phoneEl ? phoneEl.value.replace(/[^\d]/g, "") : "";
+      const msg =
+        `🎉 ${evName} — Fanpick Live\n\n` +
+        `Fan Selfie Link:\n${fanLink}\n\n` +
+        `Staff DJ/MC Console:\n${staffLink}` +
+        (claim ? `\n\nPrize Claim: ${claim}` : "") +
+        `\n\nWinner rounds every 2 hours!`;
+      const url = phone
+        ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+        : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(url, "_blank");
     }
 
     function sendEventToWhatsApp(eventId) {
@@ -750,10 +862,8 @@
         claim +
         `\n\nWinner rounds every 2 hours!`;
 
-      // optional direct number input on card with id waPhone-<eventId>
       const phoneEl = document.getElementById(`waPhone-${ev.id}`);
       const phone = phoneEl ? phoneEl.value.replace(/[^\d]/g, "") : "";
-
       const url = phone
         ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
         : `https://wa.me/?text=${encodeURIComponent(msg)}`;
@@ -777,21 +887,18 @@
 
       eventsData.forEach(ev => {
         const { fanLink, staffLink } = getEventLinks(ev);
-        const subs = submissionsData.filter(s => s.event_id === ev.id);
+        const subs = submissionsForEvent(ev);
         const pending = subs.filter(s => s.status === "pending").length;
         const winners = subs.filter(s => s.status === "winner");
         const claimed = winners.filter(s => s.claim_status === "claimed").length;
         const skipped = subs.filter(s => s.status === "skipped").length;
 
-        // prize breakdown
         const prizeCounts = {};
         subs.forEach(s => {
           const p = s.prize_awarded || s.zone || "Unknown";
           prizeCounts[p] = (prizeCounts[p] || 0) + 1;
         });
-        const prizeText = Object.entries(prizeCounts)
-          .map(([p, c]) => `${p}: ${c}`)
-          .join(" • ") || "No entries yet";
+        const prizeText = Object.entries(prizeCounts).map(([p, c]) => `${p}: ${c}`).join(" • ") || "No entries yet";
 
         const card = document.createElement("div");
         card.className = "bg-slate-950 border border-slate-800 rounded-2xl p-4 space-y-3";
@@ -833,13 +940,14 @@
           </div>
 
           <div class="flex flex-wrap gap-2 items-center bg-black border border-slate-800 rounded-xl p-3">
-            <input id="waPhone-${ev.id}" type="tel" placeholder="Staff WhatsApp number (e.g. 27821234567)" class="flex-1 min-w-[180px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs" />
-            <button type="button" onclick="sendEventToWhatsApp('${ev.id}')" class="bg-green-600 hover:bg-green-500 text-white font-extrabold px-4 py-2 rounded-lg text-xs">
+            <input id="waPhone-${ev.id}" type="tel" placeholder="Staff WhatsApp number (e.g. 27821234567)"
+              class="flex-1 min-w-[180px] bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs" />
+            <button type="button" onclick="sendEventToWhatsApp('${ev.id}')"
+              class="bg-green-600 hover:bg-green-500 text-white font-extrabold px-4 py-2 rounded-lg text-xs">
               SEND VIA WHATSAPP
             </button>
           </div>
 
-          <!-- Analytics -->
           <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
             <div class="bg-black border border-slate-800 rounded-xl p-2">
               <div class="text-[10px] uppercase text-slate-400">Entries</div>
@@ -935,7 +1043,11 @@
       list.innerHTML = "";
 
       const filtered = submissionsData.filter(s => {
-        if (evFilter && s.event_id !== evFilter) return false;
+        if (evFilter) {
+          const ev = eventsData.find(e => e.id === evFilter);
+          const match = s.event_id === evFilter || (ev && s.event_slug === ev.slug);
+          if (!match) return false;
+        }
         if (stFilter && s.status !== stFilter) return false;
         if (q && !(s.fan_name || "").toLowerCase().includes(q)) return false;
         return true;
@@ -948,8 +1060,8 @@
       empty.classList.add("hidden");
 
       filtered.forEach(sub => {
-        const ev = eventsData.find(e => e.id === sub.event_id);
-        const evName = ev ? ev.name : (sub.event_id ? "Unknown event" : "Unlinked");
+        const ev = eventsData.find(e => e.id === sub.event_id || (sub.event_slug && e.slug === sub.event_slug));
+        const evName = ev ? ev.name : (sub.event_slug || "Unknown event");
         const prize = sub.prize_awarded || sub.zone || "—";
         const status = sub.status || "pending";
 
@@ -991,8 +1103,8 @@
       empty.classList.add("hidden");
 
       winners.forEach(sub => {
-        const ev = eventsData.find(e => e.id === sub.event_id);
-        const evName = ev ? ev.name : "Unknown event";
+        const ev = eventsData.find(e => e.id === sub.event_id || (sub.event_slug && e.slug === sub.event_slug));
+        const evName = ev ? ev.name : (sub.event_slug || "Unknown event");
         const prize = sub.prize_awarded || sub.zone || "VIP";
         const claimed = sub.claim_status === "claimed";
 
@@ -1079,11 +1191,11 @@
     function copyWinnerDetails(id) {
       const sub = submissionsData.find(s => s.id === id);
       if (!sub) return;
-      const ev = eventsData.find(e => e.id === sub.event_id);
+      const ev = eventsData.find(e => e.id === sub.event_id || (sub.event_slug && e.slug === sub.event_slug));
       const text =
         `FANPICK WINNER\n` +
         `Name: ${sub.fan_name}\n` +
-        `Event: ${ev?.name || ""}\n` +
+        `Event: ${ev?.name || sub.event_slug || ""}\n` +
         `Prize: ${sub.prize_awarded || sub.zone || ""}\n` +
         `Pass Code: ${sub.pass_code || ""}\n` +
         `Claim Details: ${sub.claim_notes || ev?.claim_instructions || ""}`;
