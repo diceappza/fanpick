@@ -1,28 +1,29 @@
 {
   "version": 2,
-  "cleanUrls": true,
-  "rewrites": [
+  "redirects": [
     {
       "source": "/",
       "has": [{ "type": "host", "value": "staff.diceapp.co.za" }],
-      "destination": "/host.html"
-    },
-    {
-      "source": "/",
-      "has": [{ "type": "host", "value": "diceapp.co.za" }],
-      "destination": "/dashboard.html"
-    },
-    {
-      "source": "/",
-      "has": [{ "type": "host", "value": "www.diceapp.co.za" }],
-      "destination": "/dashboard.html"
+      "destination": "/host.html",
+      "permanent": false
     },
     {
       "source": "/",
       "has": [{ "type": "host", "value": "dashboard.diceapp.co.za" }],
-      "destination": "/dashboard.html"
+      "destination": "/dashboard.html",
+      "permanent": false
     },
-    { "source": "/host", "destination": "/host.html" },
-    { "source": "/dashboard", "destination": "/dashboard.html" }
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "diceapp.co.za" }],
+      "destination": "/dashboard.html",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "www.diceapp.co.za" }],
+      "destination": "/dashboard.html",
+      "permanent": false
+    }
   ]
 }
