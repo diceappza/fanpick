@@ -4,17 +4,25 @@
   "rewrites": [
     {
       "source": "/",
-      "has": [
-        {
-          "type": "host",
-          "value": "staff.diceapp.co.za"
-        }
-      ],
+      "has": [{ "type": "host", "value": "staff.diceapp.co.za" }],
       "destination": "/host.html"
     },
     {
-      "source": "/host",
-      "destination": "/host.html"
-    }
+      "source": "/",
+      "has": [{ "type": "host", "value": "diceapp.co.za" }],
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "www.diceapp.co.za" }],
+      "destination": "/dashboard.html"
+    },
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "dashboard.diceapp.co.za" }],
+      "destination": "/dashboard.html"
+    },
+    { "source": "/host", "destination": "/host.html" },
+    { "source": "/dashboard", "destination": "/dashboard.html" }
   ]
 }
