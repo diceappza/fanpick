@@ -78,7 +78,7 @@
         LIVE EVENT
       </span>
     </div>
-    <div class="text-[11px] text-slate-400 bg-slate-900/70 border border-slate-800 rounded-lg px-3 py-1.5 text-center">
+    <div class="text-[11px] text-slate-400 text-center">
       New winner round every 2 hours during the event
     </div>
   </header>
@@ -92,6 +92,7 @@
         <span class="pulse-line"></span>
         <span class="pulse-line"></span>
 
+        <!-- LOGO.PNG IS PLACED HERE INSIDE THE BLACK PULSE CIRCLE -->
         <button
           onclick="startCamera()"
           aria-label="Tap to pose"
@@ -100,49 +101,17 @@
           <img
             data-brand-logo
             src="/logo.png"
-            alt="fanpick — Tap to pose"
-            class="brand-logo w-24 h-auto max-h-16"
-            onerror="this.style.display='none'; document.getElementById('pulseLogoFallback').classList.remove('hidden');"
+            alt="FANPICK — Tap to pose"
+            class="brand-logo w-28 h-auto max-h-20"
           />
-
-          <svg
-            id="pulseLogoFallback"
-            class="hidden w-24 h-auto"
-            viewBox="0 0 230 76"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-label="fanpick"
-          >
-            <g fill="#FFFFFF" transform="skewX(-11)">
-              <path d="M26 62L33 24H27L28 19H34L35.2 13C36.4 7 40 4 45.4 4C48.2 4 50.6 4.5 52.2 5.2L50.7 10.8C49.4 10.2 47.7 9.8 46 9.8C43.1 9.8 41.7 11.2 41 14.3L40.1 19H48.3L47.1 24H39L32 62H26Z"/>
-              <path d="M63 62.7C54.6 62.7 49 57.2 49 48.5C49 37.5 57.4 23.6 71.4 23.6C76.4 23.6 80 26 81.6 29.6L82.6 24.3H88.5L81.7 62H75.8L76.8 56.6C73.8 60.7 68.8 62.7 63 62.7ZM65 57.1C70.7 57.1 75.7 52.7 77.5 46.5C78.8 41.9 77 29.5 68.6 29.5C59.3 29.5 55 39.7 55 47.9C55 53.3 58.5 57.1 65 57.1Z"/>
-              <path d="M91.5 62L98.3 24.3H104.2L103.2 29.7C106.3 25.6 110.8 23.6 115.8 23.6C122.9 23.6 127.1 27.9 125.7 36L121 62H115L119.4 37.4C120.3 31.8 118 29.2 113.6 29.2C107.8 29.2 103.6 33.6 102.2 40.8L97.4 62H91.5Z"/>
-              <path d="M116 73.5L126.2 24.3H132.1L131.2 29.4C134.2 25.5 138.8 23.6 144.3 23.6C152.6 23.6 158 29.2 158 37.7C158 50.9 148.7 62.7 136.4 62.7C131.4 62.7 127.8 60.2 126.3 56.2L122 73.5H116ZM134.3 57.1C141.8 57.1 146.6 48.1 146.6 38.7C146.6 33.1 142.9 30 136.5 30C130.7 30 126.7 34.3 125.1 40C123.6 46.4 127.5 57.1 134.3 57.1Z"/>
-              <path d="M163 62L169.8 24.3H175.7L168.9 62H163Z"/>
-              <path d="M195.5 62.7C186.2 62.7 180 56.8 180 48.1C180 35.3 189 23.6 201.5 23.6C208.9 23.6 214 27 215.9 32.3L210.2 35.1C208.7 31.4 205.6 29.5 201.2 29.5C193.7 29.5 186.2 37.7 186.2 47.8C186.2 53.6 190.3 57.1 196.5 57.1C200.9 57.1 204.7 55 207.5 51.4L211.6 55.6C208 60.1 202.3 62.7 195.5 62.7Z"/>
-              <path d="M214 62L224.2 8H230.2L223.6 40.6L240.2 24.3H247.4L227.9 42.8L239.9 62H232.9L222.4 46.2L217.6 50.8L215.2 62H214Z"/>
-              <path d="M170.5 0C171.6 7.4 173.1 8.9 180.5 10C173.1 11.1 171.6 12.6 170.5 20C169.4 12.6 167.9 11.1 160.5 10C167.9 8.9 169.4 7.4 170.5 0Z"/>
-            </g>
-          </svg>
         </button>
       </div>
-
-      <p class="text-xs text-slate-400 mt-4 max-w-xs mx-auto">
-        Tap the pulse wave to snap a selfie and enter the DJ / MC live winner pool
-      </p>
-
-      <!-- Demo shortcut for testing Green Room without Supabase -->
-      <button
-        onclick="demoGreenRoom()"
-        class="mt-3 text-[11px] underline text-slate-500 hover:text-slate-300"
-      >
-        Test Green Room immediately (Demo)
-      </button>
     </div>
 
     <!-- Camera & Submission Form -->
     <div id="cameraBox" class="hidden w-full space-y-3 pb-4">
-      <div class="relative rounded-2xl overflow-hidden border-2 border-blue-500/60 aspect-[3/4] max-h-[44vh] mx-auto bg-black">
+      <!-- Camera width & length equal to dropdown width (w-full aspect-square) -->
+      <div class="relative w-full aspect-square rounded-2xl overflow-hidden border-2 border-blue-500/60 bg-black">
         <video id="videoPreview" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1]"></video>
         <canvas id="canvasCapture" class="hidden"></canvas>
       </div>
@@ -192,12 +161,6 @@
     <p class="text-xs text-slate-400">
       Keep this screen open — your pass unlocks automatically if picked!
     </p>
-    <button
-      onclick="demoGreenRoom()"
-      class="w-full bg-slate-800 border border-emerald-500/40 text-emerald-300 text-xs font-bold py-2.5 rounded-xl"
-    >
-      Simulate Being Picked (Test Green Room)
-    </button>
   </section>
 
   <!-- STEP 3: WINNER -->
@@ -252,7 +215,7 @@
     </button>
   </section>
 
-  <footer class="w-full text-center text-[11px] text-slate-500 pt-2 pb-1">
+  <footer class="w-full text-center text-[5px] text-slate-500 pt-2 pb-1">
     Powered by fanpick • Live Event Engine
   </footer>
 
@@ -292,6 +255,10 @@
       el.textContent = `START: ${formatHHMM(start)} • END: ${formatHHMM(end)}`;
     }
 
+    /**
+     * Crops the black outer margins of /logo.png so the white oval FANPICK logo
+     * fills the black center circle inside the 4 pulse wave rings.
+     */
     function initCroppedBrandLogos() {
       const imgs = document.querySelectorAll("[data-brand-logo]");
       if (!imgs.length) return;
@@ -323,7 +290,7 @@
             }
           }
           if (maxX > minX && maxY > minY) {
-            const pad = 16;
+            const pad = 8;
             minX = Math.max(0, minX - pad);
             minY = Math.max(0, minY - pad);
             maxX = Math.min(width - 1, maxX + pad);
@@ -337,13 +304,8 @@
             cCtx.drawImage(canvas, minX, minY, cropW, cropH, 0, 0, cropW, cropH);
             const croppedUrl = croppedCanvas.toDataURL("image/png");
             imgs.forEach(img => { img.src = croppedUrl; img.style.display = "block"; });
-            document.getElementById("pulseLogoFallback")?.classList.add("hidden");
           }
         } catch (e) { console.warn("Logo auto-crop skipped:", e); }
-      };
-      tempImg.onerror = () => {
-        imgs.forEach(img => (img.style.display = "none"));
-        document.getElementById("pulseLogoFallback")?.classList.remove("hidden");
       };
     }
 
@@ -456,16 +418,6 @@
       document.getElementById("winnerPrizeText").textContent = `${prize.toUpperCase()} UNLOCKED`;
       document.getElementById("winnerPassCode").textContent = `PASS #${sub.pass_code || "FP-WIN"}`;
       document.getElementById("winnerHostText").textContent = `PICKED BY ${(sub.picked_by_host || "THE DJ").toUpperCase()}`;
-    }
-
-    function demoGreenRoom() {
-      document.getElementById("stepEntry").classList.add("hidden");
-      document.getElementById("stepWaiting").classList.add("hidden");
-      document.getElementById("stepWinner").classList.remove("hidden");
-      const desiredPrize = document.getElementById("desiredPrize")?.value || "VIP Upgrade";
-      document.getElementById("winnerPrizeText").textContent = `${desiredPrize.toUpperCase()} UNLOCKED`;
-      document.getElementById("winnerPassCode").textContent = `PASS #FP-DEMO`;
-      document.getElementById("winnerHostText").textContent = `PICKED BY THE DJ • DEMO`;
     }
 
     async function joinGreenRoom() {
