@@ -113,13 +113,42 @@
       <!-- Camera width & length equal to dropdown width (w-full aspect-square) -->
       <div class="relative w-full aspect-square rounded-2xl overflow-hidden border-2 border-blue-500/60 bg-black">
         <video id="videoPreview" autoplay playsinline muted class="w-full h-full object-cover scale-x-[-1]"></video>
+        <img id="capturedPreview" alt="Captured selfie preview" class="hidden w-full h-full object-cover" />
         <canvas id="canvasCapture" class="hidden"></canvas>
+      </div>
+
+      <!-- Snap button (shown while live camera is active) -->
+      <button
+        id="snapBtn"
+        onclick="takeSnap()"
+        class="w-full bg-blue-600 hover:bg-blue-500 active:scale-[0.99] font-extrabold py-3.5 rounded-xl tracking-wide transition"
+      >
+        SNAP PHOTO
+      </button>
+
+      <!-- Retake + Send buttons (shown after photo is snapped) -->
+      <div id="snapActions" class="hidden grid grid-cols-2 gap-2">
+        <button
+          id="retakeBtn"
+          onclick="retakePhoto()"
+          class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold py-3.5 rounded-xl tracking-wide transition text-sm"
+        >
+          RETAKE
+        </button>
+        <button
+          id="submitBtn"
+          onclick="sendSelfie()"
+          class="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-black font-extrabold py-3.5 rounded-xl tracking-wide transition text-sm"
+        >
+          SEND SELFIE
+        </button>
       </div>
 
       <input
         id="fanName"
         type="text"
-        placeholder="Your Name / Handle (e.g. Lerato)"
+        placeholder="Enter Your Full Name (e.g. Lerato Nkosi)"
+        autocomplete="name"
         class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500"
       />
 
@@ -131,6 +160,7 @@
           id="desiredPrize"
           class="w-full bg-slate-900 border border-blue-500/60 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-blue-400"
         >
+          <option value="" disabled selected>Choose here</option>
           <option value="VIP Upgrade">VIP Upgrade</option>
           <option value="Backstage Pass">Backstage Pass</option>
           <option value="Free Drinks">Free Drinks</option>
@@ -138,19 +168,15 @@
           <option value="12 Pack Cider">12 Pack Cider</option>
         </select>
       </div>
-
-      <button
-        id="submitBtn"
-        onclick="captureAndUpload()"
-        class="w-full bg-blue-600 hover:bg-blue-500 active:scale-[0.99] font-bold py-3.5 rounded-xl tracking-wide transition"
-      >
-        SEND SELFIE TO STAGE
-      </button>
     </div>
   </main>
 
   <!-- STEP 2: WAITING -->
   <section id="stepWaiting" class="hidden w-full my-auto text-center space-y-4">
+    <div id="sentConfirmation" class="text-sm font-extrabold text-emerald-400 px-2">
+      Your photo has been sent — you stand a chance to win
+    </div>
+
     <div class="relative rounded-2xl overflow-hidden border-2 border-blue-500 aspect-[3/4] bg-slate-900">
       <img id="submittedImg" alt="Your selfie" class="w-full h-full object-cover" />
       <div class="absolute top-3 left-3 bg-black/75 backdrop-blur px-3 py-1.5 rounded-lg text-left">
@@ -226,6 +252,7 @@
     const eventSlug = params.get("event") || "nye-2026";
     let currentEvent = null;
     let mediaStream = null;
+    let capturedBlob = null;
     let livekitRoom = null;
     let camEnabled = true;
     let micEnabled = true;
@@ -340,74 +367,156 @@
 
     async function startCamera() {
       try {
-        mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
-        document.getElementById("videoPreview").srcObject = mediaStream;
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user" },
+          audio: false
+        });
+        const video = document.getElementById("videoPreview");
+        video.srcObject = mediaStream;
+        video.classList.remove("hidden");
+        document.getElementById("capturedPreview").classList.add("hidden");
+        document.getElementById("snapBtn").classList.remove("hidden");
+        document.getElementById("snapActions").classList.add("hidden");
         document.getElementById("pulseContainer").classList.add("hidden");
         document.getElementById("cameraBox").classList.remove("hidden");
-      } catch (err) { alert("Camera access required: " + err.message); }
+      } catch (err) {
+        alert("Camera access required: " + err.message);
+      }
     }
 
-    async function captureAndUpload() {
-      const name = document.getElementById("fanName").value.trim() || "Festival Fan";
-      const desiredPrize = document.getElementById("desiredPrize").value;
-      const btn = document.getElementById("submitBtn");
-      btn.disabled = true;
-      btn.textContent = "UPLOADING SELFIE...";
-
+    function takeSnap() {
       const video = document.getElementById("videoPreview");
       const canvas = document.getElementById("canvasCapture");
       canvas.width = video.videoWidth || 720;
-      canvas.height = video.videoHeight || 960;
+      canvas.height = video.videoHeight || 720;
       const ctx = canvas.getContext("2d");
+      ctx.save();
       ctx.translate(canvas.width, 0);
       ctx.scale(-1, 1);
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
 
-      const blob = await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.85));
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+      const preview = document.getElementById("capturedPreview");
+      preview.src = dataUrl;
+      preview.classList.remove("hidden");
+      video.classList.add("hidden");
+
+      canvas.toBlob(blob => {
+        capturedBlob = blob;
+      }, "image/jpeg", 0.85);
+
+      document.getElementById("snapBtn").classList.add("hidden");
+      document.getElementById("snapActions").classList.remove("hidden");
+    }
+
+    async function retakePhoto() {
+      capturedBlob = null;
+      const preview = document.getElementById("capturedPreview");
+      preview.classList.add("hidden");
+      preview.src = "";
+
+      const video = document.getElementById("videoPreview");
+      video.classList.remove("hidden");
+
+      // Ensure camera stream is active
+      const track = mediaStream?.getVideoTracks?.()[0];
+      if (!track || track.readyState !== "live") {
+        await startCamera();
+      }
+
+      document.getElementById("snapActions").classList.add("hidden");
+      document.getElementById("snapBtn").classList.remove("hidden");
+    }
+
+    async function sendSelfie() {
+      const name = document.getElementById("fanName").value.trim();
+      const desiredPrize = document.getElementById("desiredPrize").value;
+      const btn = document.getElementById("submitBtn");
+
+      // Validate full name (first + last name, no handle)
+      const nameParts = name.split(/\s+/).filter(Boolean);
+      if (nameParts.length < 2) {
+        alert("Please enter your full name (first and last name).");
+        document.getElementById("fanName").focus();
+        return;
+      }
+
+      if (!desiredPrize) {
+        alert("Please choose your desired prize from the dropdown.");
+        document.getElementById("desiredPrize").focus();
+        return;
+      }
+
+      if (!capturedBlob) {
+        alert("Please take a photo first.");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "SENDING...";
 
       if (!sb || !FANPICK_CONFIG.SUPABASE_URL) {
-        const localUrl = URL.createObjectURL(blob);
+        const localUrl = URL.createObjectURL(capturedBlob);
         mediaStream?.getTracks().forEach(t => t.stop());
-        document.getElementById("stepEntry").classList.add("hidden");
-        document.getElementById("stepWaiting").classList.remove("hidden");
-        document.getElementById("submittedImg").src = localUrl;
-        document.getElementById("waitingPrizeText").textContent = `Desired: ${desiredPrize}`;
-        btn.disabled = false;
-        btn.textContent = "SEND SELFIE TO STAGE";
+        showWaitingScreen(localUrl, desiredPrize, name);
         return;
       }
 
       try {
         const fileName = `${eventSlug}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
-        const { error: upErr } = await sb.storage.from("selfies").upload(fileName, blob, { contentType: "image/jpeg" });
+        const { error: upErr } = await sb.storage
+          .from("selfies")
+          .upload(fileName, capturedBlob, { contentType: "image/jpeg" });
         if (upErr) throw upErr;
+
         const { data: pub } = sb.storage.from("selfies").getPublicUrl(fileName);
-        const { data: row, error: insErr } = await sb.from("submissions").insert({
-          event_id: currentEvent?.id || null,
-          fan_name: name,
-          zone: desiredPrize,
-          prize_awarded: desiredPrize,
-          selfie_url: pub.publicUrl,
-          status: "pending"
-        }).select().single();
+
+        const { data: row, error: insErr } = await sb
+          .from("submissions")
+          .insert({
+            event_id: currentEvent?.id || null,
+            fan_name: name,
+            zone: desiredPrize,
+            prize_awarded: desiredPrize,
+            selfie_url: pub.publicUrl,
+            status: "pending"
+          })
+          .select()
+          .single();
         if (insErr) throw insErr;
 
         mediaStream?.getTracks().forEach(t => t.stop());
-        document.getElementById("stepEntry").classList.add("hidden");
-        document.getElementById("stepWaiting").classList.remove("hidden");
-        document.getElementById("submittedImg").src = pub.publicUrl;
-        document.getElementById("waitingPrizeText").textContent = `Desired: ${desiredPrize}`;
+        showWaitingScreen(pub.publicUrl, desiredPrize, name);
 
         sb.channel(`sub-${row.id}`)
-          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "submissions", filter: `id=eq.${row.id}` }, payload => {
-            if (payload.new.status === "winner") showWinner(payload.new);
-          })
+          .on(
+            "postgres_changes",
+            {
+              event: "UPDATE",
+              schema: "public",
+              table: "submissions",
+              filter: `id=eq.${row.id}`
+            },
+            payload => {
+              if (payload.new.status === "winner") showWinner(payload.new);
+            }
+          )
           .subscribe();
       } catch (err) {
         alert("Upload failed: " + err.message);
         btn.disabled = false;
-        btn.textContent = "SEND SELFIE TO STAGE";
+        btn.textContent = "SEND SELFIE";
       }
+    }
+
+    function showWaitingScreen(imageUrl, desiredPrize, fanName) {
+      document.getElementById("stepEntry").classList.add("hidden");
+      document.getElementById("stepWaiting").classList.remove("hidden");
+      document.getElementById("submittedImg").src = imageUrl;
+      document.getElementById("waitingPrizeText").textContent = `Desired: ${desiredPrize}`;
+      document.getElementById("sentConfirmation").textContent =
+        `Your photo has been sent, ${fanName} — you stand a chance to win ${desiredPrize}`;
     }
 
     function showWinner(sub) {
