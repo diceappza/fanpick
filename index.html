@@ -101,7 +101,7 @@
         >
           <img
             data-brand-logo
-            src="/logo.png"
+            src="./logo.png?v=20261231"
             alt="FANPICK — Tap to pose"
             class="brand-logo w-28 h-auto max-h-20"
           />
@@ -342,7 +342,7 @@
       if (!imgs.length) return;
       const tempImg = new Image();
       tempImg.crossOrigin = "anonymous";
-      tempImg.src = "/logo.png";
+      tempImg.src = "./logo.png?v=20261231";
       tempImg.onload = () => {
         try {
           const canvas = document.createElement("canvas");
