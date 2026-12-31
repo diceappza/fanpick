@@ -311,7 +311,7 @@
       </div>
       <div id="poolGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       <div id="poolEmpty" class="hidden text-center text-slate-500 text-sm py-12 border border-dashed border-slate-800 rounded-2xl">
-        No pending fan selfies yet. Keep this screen open — new selfies appear automatically.
+        No pending fan selfies yet for this event. Keep this screen open — new selfies appear automatically.
       </div>
     </section>
 
@@ -378,7 +378,7 @@
     <section id="tabWinners" class="hidden flex-1 space-y-3 pb-6">
       <div id="winnersList" class="space-y-2"></div>
       <div id="winnersEmpty" class="hidden text-center text-slate-500 text-sm py-12 border border-dashed border-slate-800 rounded-2xl">
-        No winners picked yet.
+        No winners picked yet for this event.
       </div>
     </section>
 
@@ -478,7 +478,6 @@
         sb = supabase.createClient(FANPICK_CONFIG.SUPABASE_URL, FANPICK_CONFIG.SUPABASE_ANON_KEY);
       }
 
-      // Handle password reset redirect
       if (params.get("reset") === "1" && sb) {
         showAuthMessage("Password reset link opened. You can set a new password or log in.", false);
       }
@@ -529,12 +528,12 @@
           return;
         }
 
-        // Upsert staff profile row (best effort)
         if (data?.user?.id) {
           try {
             await sb.from("staff_profiles").upsert({
               id: data.user.id,
-              email
+              email,
+              role: "staff"
             });
           } catch (_) {}
         }
@@ -648,7 +647,6 @@
         djName = existingName;
         await finishLogin();
       } else {
-        // Also check staff_profiles
         let profileName = "";
         try {
           const { data } = await sb.from("staff_profiles").select("dj_name").eq("id", user.id).single();
@@ -681,7 +679,8 @@
           await sb.from("staff_profiles").upsert({
             id: staffUser.id,
             email: staffUser.email,
-            dj_name: djName
+            dj_name: djName,
+            role: "staff"
           });
         } catch (_) {}
       }
@@ -714,8 +713,11 @@
 
     function updateEventLinksUI() {
       const origin = window.location.origin;
-      const fanLink = `${origin}/?event=${encodeURIComponent(eventSlug)}`;
-      const staffLink = `${origin}${window.location.pathname}?event=${encodeURIComponent(eventSlug)}`;
+      const fanOrigin = "https://fanpick.diceapp.co.za";
+      const staffOrigin = "https://staff.diceapp.co.za";
+
+      const fanLink = `${fanOrigin}/?event=${encodeURIComponent(eventSlug)}`;
+      const staffLink = `${staffOrigin}/?event=${encodeURIComponent(eventSlug)}`;
 
       document.getElementById("eventSlugBadge").textContent = `event: ${eventSlug}`;
       document.getElementById("stageRoomLabel").textContent = `greenroom-${eventSlug}`;
@@ -752,12 +754,19 @@
 
       if (!sb) return;
 
+      currentEvent = null;
+
       try {
-        const { data } = await sb.from("events").select("*").eq("slug", eventSlug).single();
+        const { data, error } = await sb.from("events").select("*").eq("slug", eventSlug).maybeSingle();
+        if (error) {
+          console.warn("Event lookup error:", error.message);
+        }
         if (data) {
           currentEvent = data;
           document.getElementById("eventBadge").textContent = data.name;
           updateCompetitionWindow();
+        } else {
+          document.getElementById("eventBadge").textContent = eventSlug.toUpperCase();
         }
       } catch (_) {}
 
@@ -776,13 +785,25 @@
       window.__pollTimer = setInterval(loadSubmissions, 6000);
     }
 
+    /**
+     * EVENT-SCOPED SUBMISSIONS
+     * Loads only submissions belonging to this event, matching either event_id or event_slug.
+     */
     async function loadSubmissions() {
       if (!sb) return;
       try {
-        const { data, error } = await sb
+        let query = sb
           .from("submissions")
           .select("*")
-          .order("id", { ascending: false });
+          .order("created_at", { ascending: false });
+
+        if (currentEvent?.id) {
+          query = query.or(`event_id.eq.${currentEvent.id},event_slug.eq.${eventSlug}`);
+        } else {
+          query = query.eq("event_slug", eventSlug);
+        }
+
+        const { data, error } = await query;
         if (error) throw error;
 
         allSubmissions = data || [];
@@ -918,14 +939,21 @@
       const prize = sub.prize_awarded || sub.zone || "VIP UPGRADE";
 
       try {
+        const updatePayload = {
+          status: "winner",
+          pass_code: passCode,
+          picked_by_host: djName || "DJ",
+          prize_awarded: prize,
+          claim_status: sub.claim_status || "pending_claim"
+        };
+
+        if (currentEvent?.claim_instructions && !sub.claim_notes) {
+          updatePayload.claim_notes = currentEvent.claim_instructions;
+        }
+
         const { error } = await sb
           .from("submissions")
-          .update({
-            status: "winner",
-            pass_code: passCode,
-            picked_by_host: djName || "DJ",
-            prize_awarded: prize
-          })
+          .update(updatePayload)
           .eq("id", submissionId);
 
         if (error) throw error;
